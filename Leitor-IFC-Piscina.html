@@ -3381,6 +3381,9 @@ let edicoes = {};
 try { edicoes = JSON.parse(localStorage.getItem(EDIC_KEY) || '{}') || {}; } catch (err) { edicoes = {}; }
 const salvarEdicoes = () => { try { localStorage.setItem(EDIC_KEY, JSON.stringify(edicoes)); } catch (err) { } };
 const nomeEl = (e) => e.nomeEd || e.tipo || e.familia;
+/* "Família:Tipo" como o Revit exporta em ObjectType — é o que identifica a peça
+   quando o nome foi editado à mão, já que `tipo` sozinho costuma ser "Standard". */
+const famTipo = (e) => e.objType || [e.familia, e.tipo].filter(Boolean).join(':');
 
 function aplicarEdicao(e) {
   if (!e.orig) e.orig = { sistemaClasse: e.sistemaClasse, sistema: e.sistema, sistemas: e.sistemas, dn: e.dn, dnFonte: e.dnFonte, dnPortas: e.dnPortas, dnParam: e.dnParam };
@@ -4109,7 +4112,10 @@ function detalheElemento(p, e, compacto) {
     const kp2 = el('div', 'kp tp');
     kp2.appendChild(el('div', 'k', 'Tipo'));
     kp2.appendChild(el('div', 'v', nomeEl(e) || '—'));
-    kp2.appendChild(el('div', 'src', e.nomeEd ? 'nome editado · original: ' + (e.tipo || e.familia || '—') : (e.familia ? 'família: ' + e.familia : '')));
+    // com nome editado, mostrar "família:tipo" inteiro: só o tipo ("Standard")
+    // não identifica a peça, e era justamente aí que a família sumia
+    kp2.appendChild(el('div', 'src', e.nomeEd ? 'nome editado · original: ' + (famTipo(e) || '—')
+                                              : (e.familia ? 'família: ' + e.familia : '')));
     kps.appendChild(kp2);
 
     // 3. sistema
@@ -4124,6 +4130,7 @@ function detalheElemento(p, e, compacto) {
   const dl = el('dl', 'props');
   if (compacto) linhaProp(dl, 'Sistema', e.sistema || e.sistemaClasse);
   linhaProp(dl, 'Categoria', e.categoria);
+  linhaProp(dl, 'Família e tipo', famTipo(e));
   if (!compacto) linhaProp(dl, 'Classe IFC', e.ifcType);
   if (ehLinear(e) && e.comprimento) linhaProp(dl, 'Comprimento', fmt(e.comprimento, 3) + ' m');
   if (e.parede) linhaProp(dl, 'Parede', fmt(e.parede, 1) + ' mm');

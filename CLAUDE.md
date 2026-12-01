@@ -172,6 +172,19 @@ Extraídos em `buildIfcModel` (funções `getParam`, `textoParam`, `numParam`):
   no R01: a análise não foi calculada na exportação. Não exibir.
 - As uniões separadas (`sintetico`) não herdam marca, descrição, vazão nem HMT.
 
+### "Família e tipo" no painel (01/12/2026)
+
+`famTipo(e)` = `e.objType`, que é o `ObjectType` do IFC — no Revit, **"Família:Tipo"**.
+Entra como linha própria no painel da peça, logo abaixo de "Categoria", e é o que
+identifica a peça quando o nome foi editado à mão. Reserva para quem não tem `objType`
+(as uniões sintéticas montam o seu): `familia + ':' + tipo`.
+
+O cartão "Tipo" do cabeçalho mostrava **só `e.tipo`** quando havia nome editado
+(`'original: ' + (e.tipo || e.familia)`), e `tipo` sozinho costuma ser "Standard" — a
+família sumia justamente no caso em que ela mais faz falta. Passou a mostrar o
+"Família:Tipo" inteiro. Sem nome editado o cartão continua mostrando `família: …`, como
+antes.
+
 **Conferência de referência:** o comprimento calculado na geometria bate com a
 propriedade `Length` do arquivo com erro de 4,4 × 10⁻¹⁶ m. Se mexer na cadeia de
 posicionamento, refazer essa comparação.
