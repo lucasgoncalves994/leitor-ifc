@@ -280,6 +280,34 @@ igual às tabelas de peças.
   ligada; os manômetros não têm nenhuma. A estação está **aberta** no modelo de
   27/11/2026, e o nipel duplo bronze 1.1/2" da prancha não foi modelado.
 
+## Levar edições, conjuntos e apontamentos para outro computador
+
+Botões **"Exportar meus dados"** e **"Importar"** na barra das abas
+(`exportarMeusDados`, `importarMeusDados`, `#dadosInput`). Os três conjuntos de dados do
+usuário vivem em `localStorage`, que é por navegador e por máquina — quem abre o leitor
+em outro computador não vê nada. O CSV de apontamentos só serve para ler, não volta.
+
+- A exportação é um `.json` com `formato: 'leitor-ifc-dados'`, a chave do modelo, a data e
+  os três objetos inteiros (`edicoes`, `apontamentos`, `conjuntos`).
+- A importação **funde**, nunca apaga o que está no destino: edição é por GUID (a de fora
+  vence), apontamento e conjunto são por `id` e repetido não entra duas vezes — importar
+  o mesmo arquivo duas vezes não duplica nada.
+- Depois de fundir, reaplica tudo (`aplicarEdicao` em cada peça, `atualizarListasModelo`,
+  `aplicarModo`, `renderTabs`), então legenda, filtros e quantitativo já saem certos.
+- O resultado aparece no próprio botão por alguns segundos, como o "Copiar tabela" faz:
+  `✓ 31 edições · 1 conjuntos · 1 apontamentos`. Arquivo de outro modelo é importado
+  assim mesmo (os GUIDs é que mandam), mas o aviso diz de qual modelo veio.
+- Conferido no Chromium com **dois contextos isolados**, que é o equivalente a dois
+  computadores: o PC 1 cria sistema "VRP" em 26 peças, renomeia 5 joelhos, salva um
+  conjunto e escreve um apontamento, e exporta; o PC 2 começa sem nada, importa e passa a
+  ter os 26 no sistema VRP, os 5 nomes, os 2 conjuntos e o apontamento; sobrevive ao F5; e
+  importar de novo não duplica.
+
+**Isto ainda é manual.** Não há sincronização: o site é estático (GitHub Pages), sem
+servidor para guardar nada. Para os dados aparecerem sozinhos em qualquer computador
+seria preciso publicá-los junto do modelo (um `dados-<modelo>.json` lido no `iniciar()`,
+como as sementes `APONT_SEED`/`CONJ_SEED` fazem hoje) ou pôr um serviço de dados atrás.
+
 ## Exportar o quantitativo em Excel
 
 Botão "Exportar Excel" na barra das abas (`#xlsxBtn`, `exportarQuantitativoXlsx` no fim do

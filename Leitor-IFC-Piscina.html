@@ -480,6 +480,9 @@ tbody tr.feito td:nth-child(5){text-decoration:line-through}   /* a coluna do te
     <button class="tab" data-pane="apontamentos">Apontamentos</button>
     <button class="tab" data-pane="conjuntos">Conjuntos</button>
     <span class="spacer"></span>
+    <button class="btn" id="expDadosBtn" title="Baixa um arquivo com as suas edições, conjuntos e apontamentos deste modelo">Exportar meus dados</button>
+    <button class="btn" id="impDadosBtn" title="Carrega um arquivo exportado: funde com o que já existe neste navegador, sem apagar nada">Importar</button>
+    <input type="file" id="dadosInput" accept=".json,application/json" class="hidden">
     <button class="btn" id="copyBtn">Copiar tabela</button>
     <button class="btn" id="xlsxBtn" title="Baixa uma planilha com o quantitativo do que está visível no visor">Exportar Excel</button>
   </div>
@@ -4635,6 +4638,65 @@ $('#fileInput').onchange = async (e) => {
     $('#lmsg').textContent = 'Escolha outro arquivo:';
   }
 };
+/* ---------------------------------------------------------
+   Levar edições, conjuntos e apontamentos para outro computador
+   ---------------------------------------------------------
+   Os três vivem em localStorage, que é por navegador e por máquina: quem abre o
+   leitor em outro computador não vê nada do que foi feito aqui. O CSV de
+   apontamentos só serve para ler, não volta para dentro. Aqui sai um .json com
+   os três e ele entra de volta **fundindo** com o que já existe no destino —
+   nada é apagado lá. Edição é por GUID (a de fora vence); apontamento e conjunto
+   são por `id`, e repetido não entra duas vezes. */
+const VERSAO_DADOS = 1;
+
+function exportarMeusDados() {
+  const d = {
+    formato: 'leitor-ifc-dados', versao: VERSAO_DADOS,
+    modelo: MODELO.chave, origem: S.nomeArquivo || '',
+    data: new Date().toISOString(),
+    edicoes, apontamentos, conjuntos
+  };
+  baixarArquivo('leitor-ifc-dados-' + MODELO.chave + '-' + d.data.slice(0, 10) + '.json',
+                new Blob([JSON.stringify(d)], { type: 'application/json' }));
+}
+
+function importarMeusDados(texto) {
+  let d;
+  try { d = JSON.parse(texto); } catch (err) { return { erro: 'Arquivo não é um JSON válido' }; }
+  if (!d || d.formato !== 'leitor-ifc-dados') return { erro: 'Não é uma exportação do leitor' };
+
+  let nEd = 0, nAp = 0, nCj = 0;
+  for (const g of Object.keys(d.edicoes || {})) { edicoes[g] = d.edicoes[g]; nEd++; }
+  for (const g of Object.keys(d.apontamentos || {})) {
+    const lista = apontamentos[g] || (apontamentos[g] = []);
+    for (const a of d.apontamentos[g]) if (!lista.some(x => x.id === a.id)) { lista.push(a); nAp++; }
+  }
+  for (const c of (d.conjuntos || [])) if (!conjuntos.some(x => x.id === c.id)) { conjuntos.push(c); nCj++; }
+
+  for (const e of S.model.elements) aplicarEdicao(e);
+  salvarEdicoes(); salvarApontamentos(); salvarConjuntos();
+  atualizarListasModelo(S.model);
+  aplicarModo(S.modo);
+  renderTabs();
+  painelElemento();
+  atualizarDestaque();
+  return { nEd, nAp, nCj, outro: d.modelo !== MODELO.chave ? (d.modelo || '?') : '' };
+}
+
+$('#expDadosBtn').onclick = exportarMeusDados;
+$('#impDadosBtn').onclick = () => $('#dadosInput').click();
+$('#dadosInput').onchange = async (ev) => {
+  const f = ev.target.files[0]; if (!f) return;
+  ev.target.value = '';
+  const b = $('#impDadosBtn'), antes = b.textContent;
+  let r;
+  try { r = importarMeusDados(await f.text()); } catch (err) { r = { erro: String(err && err.message || err) }; }
+  b.textContent = r.erro ? r.erro
+    : '✓ ' + r.nEd + ' edições · ' + r.nCj + ' conjuntos · ' + r.nAp + ' apontamentos'
+      + (r.outro ? ' (arquivo do modelo "' + r.outro + '")' : '');
+  setTimeout(() => { b.textContent = antes; }, 7000);
+};
+
 $('#copyBtn').onclick = async () => {
   const txt = tabelaAtual.map(l => l.join('\t')).join('\n');
   const b = $('#copyBtn'), antes = b.textContent;
