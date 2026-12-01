@@ -319,6 +319,14 @@ tbody tr.feito td:nth-child(5){text-decoration:line-through}   /* a coluna do te
 .ocultbar .btn{justify-content:center;font-size:11.5px;padding:4px 10px;white-space:nowrap}
 .ocultbar .btn.prim{border-color:var(--accent,#4a90e2);font-weight:600}
 .ocultbar .cnt{font-size:11px;color:var(--text-faint);white-space:nowrap}
+/* Janela de seleção por arraste. Borda cheia = pega só o que está inteiro
+   dentro (arrasto para a direita); tracejada = pega tudo que toca (para a
+   esquerda), como no AutoCAD e no Revit. */
+#retSel{
+  position:absolute;z-index:4;pointer-events:none;
+  border:1.5px solid var(--accent);background:color-mix(in srgb, var(--accent) 14%, transparent);
+}
+#retSel.toca{border-style:dashed}
 .barpop{
   position:absolute;z-index:21;width:252px;background:var(--surface);border:1px solid var(--accent);
   border-radius:var(--r);box-shadow:0 4px 18px rgba(0,0,0,.35);padding:10px 11px;
@@ -447,6 +455,7 @@ tbody tr.feito td:nth-child(5){text-decoration:line-through}   /* a coluna do te
       <button class="btn" data-view="fit">Enquadrar</button>
     </div>
     <div class="ocultbar hidden" id="barraOcultar"></div>
+    <div id="retSel" hidden></div>
     <div class="hud" id="hud"></div>
     <button class="aba" id="abaDir" title="Abrir o painel de propriedades">Propriedades</button>
   </div>
@@ -2528,8 +2537,82 @@ function posicionarCamera() {
   precisaRender = true;
 }
 
+/* ---------------------------------------------------------
+   Seleção por arraste (janela)
+   ---------------------------------------------------------
+   Arrastar com o botão esquerdo desenha uma janela. O sentido decide o
+   critério, como no AutoCAD e no Revit:
+   - para a DIREITA: só entram as peças **inteiramente** dentro da janela;
+   - para a ESQUERDA: entra tudo que **toca** a janela.
+   Ctrl (ou Cmd) soma à seleção em vez de substituir.
+
+   O teste usa a caixa envolvente que cada peça já guarda, projetada na tela —
+   os mesmos 8 vértices do corte pelo tronco. Peça atrás da câmera é descartada:
+   a projeção se inverte e ela cairia na janela sem estar à vista. */
+function desenharJanela(x0, y0, x1, y1) {
+  const r = $('#retSel'), st = $('#stage');
+  if (!r || !st) return;
+  const cx = st.getBoundingClientRect();
+  r.hidden = false;
+  r.classList.toggle('toca', x1 < x0);           // para a esquerda: pega o que toca
+  r.style.left = Math.round(Math.min(x0, x1) - cx.left) + 'px';
+  r.style.top = Math.round(Math.min(y0, y1) - cx.top) + 'px';
+  r.style.width = Math.round(Math.abs(x1 - x0)) + 'px';
+  r.style.height = Math.round(Math.abs(y1 - y0)) + 'px';
+}
+
+function fecharJanela() { const r = $('#retSel'); if (r) r.hidden = true; }
+
+const _vj = new THREE.Vector3(), _mj = new THREE.Matrix4();
+
+function selecionarPorJanela(x0, y0, x1, y1, somar) {
+  const M = S.model; if (!M) return;
+  const cv = renderer.domElement, cr = cv.getBoundingClientRect();
+  const esq = Math.min(x0, x1) - cr.left, dir = Math.max(x0, x1) - cr.left;
+  const cima = Math.min(y0, y1) - cr.top, baixo = Math.max(y0, y1) - cr.top;
+  const tocar = x1 < x0;                          // arrasto para a esquerda
+  cam.updateMatrixWorld();
+  _mj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+
+  const achados = [];
+  for (let i = 0; i < M.elements.length; i++) {
+    const e = M.elements[i];
+    if (!e.min || !e.max || !e.iCount || !elementoVisivel(i)) continue;
+    let aEsq = Infinity, aDir = -Infinity, aCima = Infinity, aBaixo = -Infinity, atras = false;
+    for (let k = 0; k < 8 && !atras; k++) {
+      _vj.set(k & 1 ? e.max[0] : e.min[0], k & 2 ? e.max[1] : e.min[1], k & 4 ? e.max[2] : e.min[2]);
+      _vj.applyMatrix4(cam.matrixWorldInverse);
+      if (_vj.z > -1e-4) { atras = true; break; }  // atrás da câmera: a projeção inverteria
+      _vj.applyMatrix4(cam.projectionMatrix);
+      const sx = (_vj.x + 1) / 2 * cr.width, sy = (1 - _vj.y) / 2 * cr.height;
+      if (sx < aEsq) aEsq = sx; if (sx > aDir) aDir = sx;
+      if (sy < aCima) aCima = sy; if (sy > aBaixo) aBaixo = sy;
+    }
+    if (atras) continue;
+    const dentro = aEsq >= esq && aDir <= dir && aCima >= cima && aBaixo <= baixo;
+    const toca = aDir >= esq && aEsq <= dir && aBaixo >= cima && aCima <= baixo;
+    if (tocar ? toca : dentro) achados.push(i);
+  }
+
+  if (!achados.length) { if (!somar) limparSelecao(); return; }
+  let ids = achados;
+  if (somar) {                                   // Ctrl soma de verdade (união).
+    const atual = new Set(S.conj ? S.conj.ids : (S.sel >= 0 ? [S.sel] : []));
+    for (const i of achados) atual.add(i);        // `alternarNaSelecao` tiraria as que
+    ids = [...atual];                             // já estavam, se a janela as cobrisse
+  }
+  /* Sem enquadrar: você acabou de mirar a vista para desenhar a janela, e
+     `selecionarConjunto` moveria a câmera logo depois. */
+  const visiveis = ids.filter(i => elementoVisivel(i));
+  S.conj = { rotulo: tocar ? 'Janela (tocando)' : 'Janela',
+             ids: visiveis.length ? visiveis : ids, i: -1, chave: null };
+  S.sel = -1;
+  painelElemento(); atualizarDestaque(); marcarLinha();
+}
+
 function instalarControles(cv) {
   let arrastando = 0, px = 0, py = 0, movido = 0, botaoAtivo = -1;
+  let selX0 = 0, selY0 = 0, janelaAtiva = false;
   const EPS = 1e-4;
 
   const pan = (dx, dy) => {
@@ -2561,6 +2644,9 @@ function instalarControles(cv) {
     botaoAtivo = e.button;
     arrastando = modoDoBotao(e);
     px = e.clientX; py = e.clientY; movido = 0;
+    // o esquerdo arrastando (sem Shift, que gira) desenha a janela de seleção
+    janelaAtiva = false;
+    if (e.button === 0 && !arrastando) { selX0 = e.clientX; selY0 = e.clientY; }
   });
   // o Chrome só desiste da rolagem automática se o mousedown do meio for barrado
   cv.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
@@ -2570,8 +2656,11 @@ function instalarControles(cv) {
     px = e.clientX; py = e.clientY;
     if (botaoAtivo < 0) return;
     movido += Math.abs(dx) + Math.abs(dy);   // conta também com o esquerdo e o direito,
-    if (!arrastando) return;                 // que não movem a câmera mas precisam distinguir
-                                             // um clique parado de um arrasto
+    if (botaoAtivo === 0 && !arrastando) {   // que não movem a câmera mas precisam distinguir
+      if (movido >= 5) { janelaAtiva = true; desenharJanela(selX0, selY0, e.clientX, e.clientY); }
+      return;
+    }
+    if (!arrastando) return;                 // um clique parado de um arrasto
     if (arrastando === 1) {
       orb.teta -= dx * 0.006;
       orb.fi = Math.max(EPS, Math.min(Math.PI - EPS, orb.fi - dy * 0.006));
@@ -2580,12 +2669,13 @@ function instalarControles(cv) {
   });
   cv.addEventListener('pointerup', e => {
     // só o botão esquerdo seleciona, e só parado (Shift ou Ctrl somam à seleção)
-    if (botaoAtivo === 0 && movido < 5) selecionarPorClique(e);
+    if (botaoAtivo === 0 && janelaAtiva) { fecharJanela(); selecionarPorJanela(selX0, selY0, e.clientX, e.clientY, somando(e)); }
+    else if (botaoAtivo === 0 && movido < 5) selecionarPorClique(e);
     // botão direito parado (sem arrastar) numa peça: novo apontamento
     if (e.button === 2 && botaoAtivo === 2 && movido < 5) abrirPopupApontamento(e);
     arrastando = 0; botaoAtivo = -1;
   });
-  cv.addEventListener('pointercancel', () => { arrastando = 0; botaoAtivo = -1; });
+  cv.addEventListener('pointercancel', () => { arrastando = 0; botaoAtivo = -1; fecharJanela(); });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   cv.addEventListener('wheel', e => {
     e.preventDefault(); pararAnimacao();

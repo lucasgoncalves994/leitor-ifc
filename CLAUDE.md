@@ -562,6 +562,24 @@ a união e o corpo eram selecionados e contados juntos.
   **sistema e diâmetro ficam de pé**, as 89 seguem marcadas como editadas e o F5
   confirma. "Restaurar original" segue existindo para quando se quer apagar tudo.
 
+- **Seleção por arraste (janela)** (`selecionarPorJanela`, `desenharJanela`, `#retSel`,
+  01/12/2026). Arrastar com o **botão esquerdo** desenha uma janela; o sentido decide o
+  critério, como no AutoCAD e no Revit: para a **direita** entram só as peças
+  **inteiramente** dentro (borda cheia); para a **esquerda** entra tudo que **toca**
+  (borda tracejada). **Ctrl/Cmd soma** (união de verdade, não `alternarNaSelecao`, que
+  tiraria as peças já selecionadas quando a janela as cobrisse).
+  - O gesto estava livre: o esquerdo arrastando não fazia nada desde 19/11, e o clique
+    **parado** (`movido < 5`) continua selecionando uma peça. Shift + arrastar o esquerdo
+    segue **girando** — a janela só nasce quando `modoDoBotao` devolve 0.
+  - O teste projeta os 8 vértices da caixa envolvente de cada peça (os mesmos do corte
+    pelo tronco). Peça **atrás da câmera é descartada**: ali a projeção se inverte e ela
+    cairia na janela sem estar à vista.
+  - **Não enquadra.** `selecionarConjunto` moveria a câmera logo depois de você mirar a
+    vista para desenhar a janela, então o conjunto é montado à mão, sem `enquadrar`.
+  - Conferido no Chromium sobre a piscina: para a direita 352 peças, para a esquerda 381
+    (tocando ≥ dentro), a janela aparece e some na hora certa com o traço certo, a câmera
+    fica parada, Ctrl soma (352 → 368) e Shift + arrastar gira sem desenhar janela.
+
 - **Tabelas: Shift+clique seleciona intervalo.** `cliqueLinha` guarda a última
   linha clicada como âncora (`ancoraTabela`) e seleciona tudo entre ela e a
   linha atual; a âncora não muda no Shift+clique. Ctrl/Cmd+clique soma ou tira
