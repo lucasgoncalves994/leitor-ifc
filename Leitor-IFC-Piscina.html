@@ -3086,6 +3086,10 @@ function atualizarBarraOcultar() {
     bs.title = 'Dá a estas peças um sistema (ex.: VRP). Entra na legenda, nos filtros, nas tabelas e no quantitativo por sistema.';
     bs.onclick = popupMudarSistema;
     bar.appendChild(bs);
+    const bn = el('button', 'btn', 'Mudar nome');
+    bn.title = 'Renomeia estas peças, ou devolve o nome que veio do IFC';
+    bn.onclick = popupMudarNome;
+    bar.appendChild(bn);
   }
   if (S.ocultando) {
     bar.appendChild(el('span', 'cnt', nOcultas + (nOcultas === 1 ? ' peça oculta' : ' peças ocultas')));
@@ -3798,6 +3802,45 @@ function popupSalvarConjunto() {
     linha.appendChild(ok); linha.appendChild(cancelar);
     p.appendChild(linha);
     nome.onkeydown = (ev) => { if (ev.key === 'Enter') ok.click(); };
+  });
+}
+
+/* Mudar nome: mesma mecânica do sistema, no campo `nome` da edição.
+   "Voltar ao do IFC" é `{ nome: null }`, que apaga **só** esse campo e deixa
+   sistema e diâmetro como estão — era o que faltava para desfazer uma renomeação
+   em lote, porque o editor do painel trata campo vazio como "manter" quando há
+   várias peças, e "Restaurar original" apagaria os três campos de uma vez.
+   O nome do IFC é `e.tipo || e.familia`, diferente em cada peça: cada uma volta
+   ao seu, não a um valor comum. */
+function popupMudarNome() {
+  const ids = idsDaSelecao();
+  if (!ids.length) return;
+  abrirPopupBarra((p, fechar) => {
+    p.appendChild(el('div', 'bptit', 'Nome de ' + ids.length + (ids.length === 1 ? ' peça' : ' peças')));
+    const atuais = [...new Set(ids.map(i => nomeEl(S.model.elements[i]) || ''))];
+    const editados = ids.filter(i => S.model.elements[i].nomeEd).length;
+    p.appendChild(el('div', 'bplab', (atuais.length === 1 ? 'Hoje: ' + atuais[0]
+      : 'Hoje: ' + atuais.length + ' nomes diferentes') +
+      (editados ? ' · ' + editados + (editados === 1 ? ' renomeada' : ' renomeadas') : '')));
+    const inp = el('input'); inp.type = 'text';
+    inp.placeholder = 'Novo nome das peças';
+    if (atuais.length === 1) inp.value = atuais[0];
+    p.appendChild(inp);
+    const linha = el('div', 'row');
+    const ok = el('button', 'btn pri', 'Aplicar');
+    ok.onclick = () => {
+      const v = inp.value.trim();
+      if (!v) { inp.focus(); return; }
+      gravarEdicao(ids, { nome: v }, false);
+      fechar();
+    };
+    const volta = el('button', 'btn', 'Voltar ao do IFC');
+    volta.title = 'Devolve a cada peça o nome que veio do arquivo, sem mexer em sistema nem diâmetro';
+    volta.onclick = () => { gravarEdicao(ids, { nome: null }, false); fechar(); };
+    const cancelar = el('button', 'btn', 'Cancelar'); cancelar.onclick = fechar;
+    linha.appendChild(ok); linha.appendChild(volta); linha.appendChild(cancelar);
+    p.appendChild(linha);
+    inp.onkeydown = (ev) => { if (ev.key === 'Enter') ok.click(); };
   });
 }
 

@@ -452,8 +452,8 @@ a união e o corpo eram selecionados e contados juntos.
 
 - **Ações da seleção na barra do visor** (01/12/2026). Com peças selecionadas a barra
   traz, além de "Ocultar": **"Salvar seleção"** (cria um conjunto novo ou soma a um já
-  salvo) e **"Mudar sistema"** (dá um sistema às peças, inclusive um nome inédito como
-  "VRP"). As duas abrem um painel `.barpop` preso à barra (`abrirPopupBarra`), e não
+  salvo), **"Mudar sistema"** (dá um sistema às peças, inclusive um nome inédito como
+  "VRP") e **"Mudar nome"**. As duas abrem um painel `.barpop` preso à barra (`abrirPopupBarra`), e não
   `prompt()`/`confirm()`, que não funcionam em iframe sem `allow-modals` — o caso da
   página publicada do Claude. O painel fecha no Esc (ouvinte em **captura**, senão o Esc
   do visor limparia a seleção antes de o painel sumir), no clique fora e sempre que a
@@ -467,6 +467,22 @@ a união e o corpo eram selecionados e contados juntos.
   "VRP", seguem visíveis (26/26), entram na legenda como grupo próprio e no quantitativo;
   Esc fecha o painel sem limpar a seleção; "Voltar ao do IFC" devolve "Outro".
   Essas 26 peças vêm do IFC no sistema genérico **"Outro"** — não têm sistema próprio.
+
+  **"Mudar nome" e o desfazer em lote (01/12/2026).** Mesma mecânica, no campo `nome`.
+  Existe por um buraco que apareceu no uso: alguém renomeou 89 peças de uma vez achando
+  que estava nomeando a *seleção*, e não havia como voltar atrás sem perder o resto —
+  com várias peças o editor do painel trata campo vazio como "manter"
+  (`if (nome) c.nome = nome`), então não dava para limpar, e "Restaurar original"
+  (`gravarEdicao(ids, {}, true)`) apaga nome, sistema e diâmetro de uma vez.
+  "Voltar ao do IFC" aqui é `{ nome: null }`, que apaga **só** esse campo. O nome do IFC
+  é `e.tipo || e.familia`, diferente em cada peça: cada uma volta ao seu, não a um valor
+  comum. O painel mostra quantas estão renomeadas, para a conta bater antes de desfazer.
+  A busca da aba Elementos cobre `nomeEd`, então procurar o nome errado é o jeito de
+  reencontrar as peças quando a seleção já se perdeu.
+  Conferido no Chromium sobre 89 joelhos renomeados para "VRP - 03", com sistema e
+  diâmetro editados de propósito: a busca acha as 89, cada uma volta ao seu nome do IFC,
+  **sistema e diâmetro ficam de pé**, as 89 seguem marcadas como editadas e o F5
+  confirma. "Restaurar original" segue existindo para quando se quer apagar tudo.
 
 - **Tabelas: Shift+clique seleciona intervalo.** `cliqueLinha` guarda a última
   linha clicada como âncora (`ancoraTabela`) e seleciona tudo entre ela e a
