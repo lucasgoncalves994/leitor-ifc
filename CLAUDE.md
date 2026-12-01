@@ -303,10 +303,40 @@ em outro computador não vê nada. O CSV de apontamentos só serve para ler, nã
   ter os 26 no sistema VRP, os 5 nomes, os 2 conjuntos e o apontamento; sobrevive ao F5; e
   importar de novo não duplica.
 
-**Isto ainda é manual.** Não há sincronização: o site é estático (GitHub Pages), sem
-servidor para guardar nada. Para os dados aparecerem sozinhos em qualquer computador
-seria preciso publicá-los junto do modelo (um `dados-<modelo>.json` lido no `iniciar()`,
-como as sementes `APONT_SEED`/`CONJ_SEED` fazem hoje) ou pôr um serviço de dados atrás.
+## Sincronização pelo Supabase (ligada em 01/12/2026)
+
+`SYNC` em `index.html` (url, chave publicável, tabela `leitor_dados`). REST puro, sem
+biblioteca. Com `url` vazia nada roda. O SQL da tabela, do histórico e das políticas está
+no `README.md`. Ao abrir, lê e funde; cada alteração agenda envio em 1,5 s; a cada 30 s
+espia a nuvem; sem internet avisa e reenvia ao voltar. Chip de estado na barra das abas.
+
+**Cinco armadilhas pagas, todas pegas em teste contra o Supabase de verdade:**
+
+1. **Zona morta do `const`.** `salvarEdicoes`/`salvarApontamentos`/`salvarConjuntos`
+   chamam `agendarEnvio`, e a semeadura roda na partida — com `const SYNC` declarado no
+   fim do arquivo, o leitor **nem carregava** (`Cannot access 'syncLigado' before
+   initialization`). As declarações ficam logo depois de `MODELO`.
+2. **Semear não é ação do usuário.** `semearApontamentos`/`semearConjuntos` gravam no
+   localStorage e disparavam envio: abrir deixava de ser só leitura. Rodam entre
+   `salvandoSozinho = true/false`.
+3. **Envio perdido.** `syncEnviar` saía cedo quando `syncOcupado` e descartava a
+   alteração; agora reagenda. Sem isso o trabalho só subia no F5 seguinte.
+4. **Carimbo por item.** A fusão fazia `edicoes[g] = remoto[g]`, então a cópia da nuvem
+   sobrescrevia a edição local **antes de ela subir** e o que subia era a versão velha.
+   Cada edição carrega `em` (hora) e só entra a mais nova. É o erro 2 do guia das
+   Composições.
+5. **O service worker cacheava a API.** O `sw.js` interceptava *qualquer* origem e
+   respondia do próprio cache, então a espiada lia sempre a mesma cópia: um computador
+   nunca via o outro. `cache: 'no-store'` no fetch **não resolve** — o SW responde antes.
+   Agora só a própria origem e as fontes passam pelo cache (`VERSAO` subiu para v2).
+
+Conferido com dois navegadores isolados contra o projeto real: PC 1 cria sistema, renomeia
+e salva conjunto → sobe; PC 2 limpo abre e recebe tudo sem importar nada; **abrir não
+grava** (carimbo da linha intacto); PC 2 edita e o PC 1 recebe **sem recarregar**, sem
+perder o que era dele; F5 confirma dos dois lados. Sem erros no console.
+
+**Segurança:** chave publicável + RLS aberta = qualquer um que abra a página alcança os
+dados. Serve para teste; para valer, login (Supabase Auth) com políticas por usuário.
 
 ## Exportar o quantitativo em Excel
 

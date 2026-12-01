@@ -629,6 +629,16 @@ const MODELO = (() => {
 const SUF_MODELO = MODELO.chave === 'piscina' ? '' : '-' + MODELO.chave;
 let modeloDoSite = false;   // falso quando o usuário abre um IFC do computador
 
+const SYNC = {
+  url: 'https://zhtpyactkavbowndgekh.supabase.co',
+  chave: 'sb_publishable_UrFMbcu2iyeWl79PeLKfkw_9SLw0TRT',   // publicável: fica no HTML de propósito
+  tabela: 'leitor_dados'
+};
+const syncLigado = () => !!(SYNC.url && SYNC.chave);
+let timerSync = null, salvandoSozinho = false, syncOcupado = false;
+let pendenteEnvio = false, timerEspiada = null;
+const INTERVALO_ESPIADA = 30000;   // relê a nuvem a cada 30 s, para pegar o que outro PC fez
+
 const $ = s => document.querySelector(s);
 const el = (t, c, txt) => { const n = document.createElement(t); if (c) n.className = c; if (txt != null) n.textContent = txt; return n; };
 const fmt = (v, d) => v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -2034,6 +2044,7 @@ const famTipo = (e) => e.objType || [e.familia, e.tipo].filter(Boolean).join(':'
 function aplicarEdicao(e) {
   if (!e.orig) e.orig = { sistemaClasse: e.sistemaClasse, sistema: e.sistema, sistemas: e.sistemas, dn: e.dn, dnFonte: e.dnFonte, dnPortas: e.dnPortas, dnParam: e.dnParam };
   const o = e.orig, ed = edicoes[e.guid] || {};
+  // `{ em: ... }` sozinho é lápide de edição apagada: não aplica nada
   e.nomeEd = ed.nome || '';
   e.sistemaClasse = ed.sistema || o.sistemaClasse;
   e.sistema = ed.sistema || o.sistema;
@@ -2066,7 +2077,10 @@ function gravarEdicao(ids, campos, restaurar) {
         if (campos[k] === null) delete ed[k];
         else if (campos[k] !== undefined) ed[k] = campos[k];
       }
-      if (ed.nome || ed.sistema || ed.dn) edicoes[e.guid] = ed; else delete edicoes[e.guid];
+      // `em` carimba a hora da alteração: sem ele a fusão não sabe qual lado é
+      // o mais novo, e a cópia da nuvem sobrescrevia o que acabou de ser editado
+      if (ed.nome || ed.sistema || ed.dn) { ed.em = Date.now(); edicoes[e.guid] = ed; }
+      else { edicoes[e.guid] = { em: Date.now() }; }   // apagada: a lápide também é datada
     }
     aplicarEdicao(e);
   }
@@ -2241,8 +2255,13 @@ function semearApontamentos() {
   salvarApontamentos();
   try { localStorage.setItem(APONT_SEED_KEY, APONT_SEED_VERSAO); } catch (err) { }
 }
+/* Semear e marcar são da partida, não ação de quem usa: gravam no localStorage
+   mas NÃO podem subir para a nuvem. Sem a trava, abrir o leitor num navegador
+   novo já mandava um envio, e abrir deixava de ser uma operação só de leitura. */
+salvandoSozinho = true;
 semearApontamentos();
 marcarApontamentosFeitos();
+salvandoSozinho = false;
 
 /* =========================================================
    8b. Conjuntos salvos (agrupamentos de peças)
@@ -2292,7 +2311,9 @@ function semearConjuntos() {
   salvarConjuntos();
   try { localStorage.setItem(CONJ_SEED_KEY, CONJ_SEED_VERSAO); } catch (err) { }
 }
+salvandoSozinho = true;
 semearConjuntos();
+salvandoSozinho = false;
 
 // GUIDs -> índices no modelo aberto; o que não existe fica de fora
 function idsDoConjunto(c) {
@@ -3307,7 +3328,13 @@ function pacoteDados() {
    apontamento e conjunto por `id` — repetido não entra duas vezes. */
 function fundirDados(d) {
   let nEd = 0, nAp = 0, nCj = 0;
-  for (const g of Object.keys(d.edicoes || {})) { edicoes[g] = d.edicoes[g]; nEd++; }
+  for (const g of Object.keys(d.edicoes || {})) {
+    const fora = d.edicoes[g], aqui = edicoes[g];
+    // só entra se for mais nova que a daqui: sem isto, a cópia da nuvem
+    // sobrescreveria a alteração local antes mesmo de ela subir
+    if (aqui && (aqui.em || 0) >= (fora.em || 0)) continue;
+    edicoes[g] = fora; nEd++;
+  }
   for (const g of Object.keys(d.apontamentos || {})) {
     const lista = apontamentos[g] || (apontamentos[g] = []);
     for (const a of d.apontamentos[g]) if (!lista.some(x => x.id === a.id)) { lista.push(a); nAp++; }
@@ -3344,15 +3371,10 @@ function reaplicarDados() {
    gravação local agenda um envio 1,5 s depois (`agendarEnvio`), e o envio lê
    de novo antes de gravar, para não derrubar o que outro computador escreveu
    nesse meio tempo. É fusão, não substituição: nada é apagado dos dois lados. */
-const SYNC = {
-  url: '',                      // ex.: 'https://abcdefghijkl.supabase.co'
-  chave: '',                    // a chave "anon" do projeto (pública por desenho)
-  tabela: 'leitor_dados'
-};
-const syncLigado = () => !!(SYNC.url && SYNC.chave);
-let timerSync = null, salvandoSozinho = false, syncOcupado = false;
-let pendenteEnvio = false, timerEspiada = null;
-const INTERVALO_ESPIADA = 30000;   // relê a nuvem a cada 30 s, para pegar o que outro PC fez
+/* A configuração e o estado da sincronização ficam lá em cima (logo depois de
+   MODELO): `salvarEdicoes`, `salvarApontamentos` e `salvarConjuntos` chamam
+   `agendarEnvio` já na partida, ao semear apontamentos e conjuntos, e um `const`
+   declarado aqui embaixo ainda estaria na zona morta — o leitor nem carregava. */
 
 function syncEstado(txt, cor) {
   const c = $('#syncEstado'); if (!c) return;
@@ -3368,7 +3390,9 @@ const syncCabecalhos = () => ({
 async function syncLer() {
   const u = SYNC.url + '/rest/v1/' + SYNC.tabela +
             '?projeto=eq.' + encodeURIComponent(MODELO.chave) + '&select=dados';
-  const r = await fetch(u, { headers: syncCabecalhos() });
+  // `no-store`: sem isto o navegador servia uma cópia em cache da resposta e a
+  // espiada nunca via o que outro computador tinha acabado de gravar
+  const r = await fetch(u, { headers: syncCabecalhos(), cache: 'no-store' });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const linhas = await r.json();
   return linhas && linhas.length ? linhas[0].dados : null;
@@ -3384,7 +3408,9 @@ async function syncGravar(dados) {
 }
 
 async function syncEnviar() {
-  if (!syncLigado() || syncOcupado) return;
+  if (!syncLigado()) return;
+  // ocupado: reagenda em vez de descartar, senão a alteração nunca sobe
+  if (syncOcupado) { clearTimeout(timerSync); timerSync = setTimeout(syncEnviar, 1500); return; }
   syncOcupado = true;
   syncEstado('salvando…');
   try {
@@ -3409,7 +3435,10 @@ function agendarEnvio() {
    sem necessidade: abrir só grava quando há algo genuinamente novo daqui. */
 function faltamNaNuvem(remoto) {
   const r = remoto || {};
-  for (const g of Object.keys(edicoes)) if (!(r.edicoes || {})[g]) return true;
+  for (const g of Object.keys(edicoes)) {
+    const aqui = edicoes[g], fora = (r.edicoes || {})[g];
+    if (!fora || (aqui.em || 0) > (fora.em || 0)) return true;
+  }
   for (const g of Object.keys(apontamentos)) {
     const la = (r.apontamentos || {})[g] || [];
     for (const a of apontamentos[g]) if (!la.some(x => x.id === a.id)) return true;

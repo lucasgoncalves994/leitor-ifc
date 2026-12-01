@@ -11,7 +11,7 @@
    - fontes do Google: cache primeiro, para não depender da rede;
    - .ifc e .xlsx: sempre da rede, são downloads, não fazem parte do app.
 */
-const VERSAO = 'leitor-ifc-v1';
+const VERSAO = 'leitor-ifc-v2';
 const CASCA = [
   './',
   './index.html',
@@ -53,6 +53,15 @@ self.addEventListener('fetch', (ev) => {
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
   if (!guardavel(url)) return;
+
+  /* Só a própria origem (e as fontes) passam por aqui. Sem esta linha o service
+     worker respondia também às chamadas de API de outros domínios a partir do
+     seu cache, e a sincronização lia sempre a mesma cópia velha: um computador
+     nunca via o que o outro tinha acabado de gravar. `cache: 'no-store'` no
+     fetch não resolve, porque o service worker responde antes de o navegador
+     chegar na rede. */
+  const FONTES = /^https:\/\/fonts\.(googleapis|gstatic)\.com$/;
+  if (url.origin !== location.origin && !FONTES.test(url.origin)) return;
 
   // navegação: rede primeiro (pega a versão nova), cache se estiver offline
   if (req.mode === 'navigate') {
