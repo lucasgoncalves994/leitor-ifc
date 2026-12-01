@@ -33,6 +33,97 @@ O leitor já vem com **26 apontamentos da verificação das ligações do R02** 
 faltando, pontas abertas, peças fora do catálogo). Eles entram uma vez em cada
 navegador; depois é só resolver ou excluir, que não voltam.
 
+## Levar seus dados para outro computador
+
+Edições (nome, sistema, diâmetro), conjuntos e apontamentos ficam **no navegador**, por
+máquina. Há dois caminhos para levá-los adiante.
+
+### 1. Arquivo (funciona hoje, sem configurar nada)
+
+Na barra das abas: **"Exportar meus dados"** gera um `.json`; **"Importar"** carrega esse
+arquivo em outro computador. A importação **funde** com o que já existe lá — nada é
+apagado — e importar o mesmo arquivo duas vezes não duplica.
+
+### 2. Sincronização automática pelo Supabase (precisa ligar)
+
+Com isso os mesmos dados aparecem em qualquer computador, sozinhos. O leitor fala com o
+Supabase por REST, sem biblioteca nenhuma.
+
+**Passo 1 — criar o projeto.** Em supabase.com, crie um projeto (o plano gratuito basta).
+Em *Project Settings → API*, anote a **Project URL** e a **Publishable key** (nos projetos
+antigos chama-se *anon key*). **Nunca** use a chave `secret`/`service_role`.
+
+**Passo 2 — criar a tabela.** No *SQL Editor*, confira que está no projeto certo e rode:
+
+```sql
+create table if not exists public.leitor_dados (
+  projeto       text        primary key,
+  dados         jsonb       not null,
+  atualizado_em timestamptz not null default now()
+);
+
+-- histórico: guarda como o registro era ANTES de cada mudança
+create table if not exists public.leitor_dados_log (
+  id       bigserial   primary key,
+  operacao text        not null,
+  projeto  text        not null,
+  dados    jsonb,
+  em       timestamptz not null default now()
+);
+
+create or replace function public.leitor_dados_carimbo() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op in ('UPDATE', 'DELETE') then
+    insert into public.leitor_dados_log (operacao, projeto, dados)
+    values (tg_op, old.projeto, old.dados);
+  end if;
+  if tg_op = 'UPDATE' then new.atualizado_em := now(); end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end $$;
+
+drop trigger if exists leitor_dados_carimbo on public.leitor_dados;
+create trigger leitor_dados_carimbo
+  before update or delete on public.leitor_dados
+  for each row execute function public.leitor_dados_carimbo();
+
+alter table public.leitor_dados     enable row level security;
+alter table public.leitor_dados_log enable row level security;
+
+create policy "leitor le"     on public.leitor_dados     for select to anon, authenticated using (true);
+create policy "leitor grava"  on public.leitor_dados     for insert to anon, authenticated with check (true);
+create policy "leitor altera" on public.leitor_dados     for update to anon, authenticated using (true) with check (true);
+create policy "leitor le log" on public.leitor_dados_log for select to anon, authenticated using (true);
+```
+
+O histórico é o que permite **recuperar** dados sobrescritos. As políticas de `insert` e
+`update` são as duas necessárias: o leitor grava por *upsert*.
+
+**Passo 3 — ligar no leitor.** Em `index.html`, procure `const SYNC` e preencha:
+
+```js
+const SYNC = {
+  url: 'https://SEU-PROJETO.supabase.co',
+  chave: 'sb_publishable_...',
+  tabela: 'leitor_dados'
+};
+```
+
+Depois rode `python3 build_standalone.py` e publique. Com `url` vazia a sincronização fica
+desligada e o leitor funciona como antes.
+
+**Como se comporta:** ao abrir, lê a nuvem e funde com o local — **abrir nunca grava**, para
+que um computador com cópia velha não sobrescreva trabalho novo. Cada alteração sua agenda
+um envio 1,5 s depois, e o envio relê antes de gravar, para não derrubar o que outro
+computador escreveu. A cada 30 s o leitor espia a nuvem e traz o que chegou. Sem internet,
+avisa na barra e reenvia quando a conexão volta. Um indicador na barra das abas mostra o
+estado.
+
+**Segurança:** com a chave publicável e as políticas acima, **qualquer pessoa que abra a
+página alcança os dados**. Serve para a fase de teste. Para valer, o caminho é login
+(Supabase Auth) com políticas por usuário.
+
 ## Modelos publicados
 
 | Modelo | Endereço |

@@ -480,6 +480,7 @@ tbody tr.feito td:nth-child(5){text-decoration:line-through}   /* a coluna do te
     <button class="tab" data-pane="apontamentos">Apontamentos</button>
     <button class="tab" data-pane="conjuntos">Conjuntos</button>
     <span class="spacer"></span>
+    <span class="chip" id="syncEstado" hidden></span>
     <button class="btn" id="expDadosBtn" title="Baixa um arquivo com as suas edições, conjuntos e apontamentos deste modelo">Exportar meus dados</button>
     <button class="btn" id="impDadosBtn" title="Carrega um arquivo exportado: funde com o que já existe neste navegador, sem apagar nada">Importar</button>
     <input type="file" id="dadosInput" accept=".json,application/json" class="hidden">
@@ -2044,6 +2045,7 @@ async function iniciar() {
     const texto = await descompacta(MODELO.arquivo);
     await montar(texto);
     if (S.nomeArquivo) $('#fileName').textContent = S.nomeArquivo;
+    syncAoAbrir();                       // puxa o que está na nuvem e publica o daqui
   } catch (e) {
     $('#lerr').classList.remove('hidden');
     $('#lerr').textContent = e.message || String(e);
@@ -3382,7 +3384,7 @@ function painelElemento() {
 const EDIC_KEY = 'leitor-ifc-edicoes' + SUF_MODELO;
 let edicoes = {};
 try { edicoes = JSON.parse(localStorage.getItem(EDIC_KEY) || '{}') || {}; } catch (err) { edicoes = {}; }
-const salvarEdicoes = () => { try { localStorage.setItem(EDIC_KEY, JSON.stringify(edicoes)); } catch (err) { } };
+const salvarEdicoes = () => { try { localStorage.setItem(EDIC_KEY, JSON.stringify(edicoes)); } catch (err) { } agendarEnvio(); };
 const nomeEl = (e) => e.nomeEd || e.tipo || e.familia;
 /* "Família:Tipo" como o Revit exporta em ObjectType — é o que identifica a peça
    quando o nome foi editado à mão, já que `tipo` sozinho costuma ser "Standard". */
@@ -3516,7 +3518,7 @@ function editorEdicao(ids) {
 const APONT_KEY = 'leitor-ifc-apontamentos' + SUF_MODELO;
 let apontamentos = {};
 try { apontamentos = JSON.parse(localStorage.getItem(APONT_KEY) || '{}') || {}; } catch (err) { apontamentos = {}; }
-const salvarApontamentos = () => { try { localStorage.setItem(APONT_KEY, JSON.stringify(apontamentos)); } catch (err) { } };
+const salvarApontamentos = () => { try { localStorage.setItem(APONT_KEY, JSON.stringify(apontamentos)); } catch (err) { } agendarEnvio(); };
 /* Apontamentos de partida: a verificação das ligações do R02 (grafo de portas do IFC
    cruzado com a geometria). Entram uma única vez por navegador, marcados pela versão
    em APONT_SEED_KEY — quem resolver ou excluir não vê voltar, e quem abrir o leitor em
@@ -3614,7 +3616,7 @@ marcarApontamentosFeitos();
 const CONJ_KEY = 'leitor-ifc-conjuntos' + SUF_MODELO;
 let conjuntos = [];
 try { conjuntos = JSON.parse(localStorage.getItem(CONJ_KEY) || '[]') || []; } catch (err) { conjuntos = []; }
-const salvarConjuntos = () => { try { localStorage.setItem(CONJ_KEY, JSON.stringify(conjuntos)); } catch (err) { } };
+const salvarConjuntos = () => { try { localStorage.setItem(CONJ_KEY, JSON.stringify(conjuntos)); } catch (err) { } agendarEnvio(); };
 
 /* Conjunto de partida (só no hidro): a estação de VRP de 1.1/2", que na prancha 35
    (ARTST-UNQ-CMP-EX-0035) é o DET VPR do 14º pavimento. Os 26 GUIDs saíram de caminhar
@@ -4649,13 +4651,167 @@ $('#fileInput').onchange = async (e) => {
    são por `id`, e repetido não entra duas vezes. */
 const VERSAO_DADOS = 1;
 
-function exportarMeusDados() {
-  const d = {
+/* Monta e funde o pacote de dados do usuário. Usado pelo exportar/importar e
+   pela sincronização: os dois mexem exatamente no mesmo formato. */
+function pacoteDados() {
+  return {
     formato: 'leitor-ifc-dados', versao: VERSAO_DADOS,
     modelo: MODELO.chave, origem: S.nomeArquivo || '',
     data: new Date().toISOString(),
     edicoes, apontamentos, conjuntos
   };
+}
+
+/* Funde SEM apagar o que já existe aqui: edição por GUID (a de fora vence),
+   apontamento e conjunto por `id` — repetido não entra duas vezes. */
+function fundirDados(d) {
+  let nEd = 0, nAp = 0, nCj = 0;
+  for (const g of Object.keys(d.edicoes || {})) { edicoes[g] = d.edicoes[g]; nEd++; }
+  for (const g of Object.keys(d.apontamentos || {})) {
+    const lista = apontamentos[g] || (apontamentos[g] = []);
+    for (const a of d.apontamentos[g]) if (!lista.some(x => x.id === a.id)) { lista.push(a); nAp++; }
+  }
+  for (const c of (d.conjuntos || [])) if (!conjuntos.some(x => x.id === c.id)) { conjuntos.push(c); nCj++; }
+  return { nEd, nAp, nCj, total: nEd + nAp + nCj };
+}
+
+// reaplica nas peças e redesenha o que depende disso
+function reaplicarDados() {
+  for (const e of S.model.elements) aplicarEdicao(e);
+  salvandoSozinho = true;                     // não devolver ao servidor o que veio dele
+  salvarEdicoes(); salvarApontamentos(); salvarConjuntos();
+  salvandoSozinho = false;
+  atualizarListasModelo(S.model);
+  aplicarModo(S.modo);
+  renderTabs();
+  painelElemento();
+  atualizarDestaque();
+}
+
+/* ---------------------------------------------------------
+   Sincronização entre computadores (Supabase, REST puro)
+   ---------------------------------------------------------
+   O site é estático, então os dados do usuário não tinham onde morar fora do
+   navegador. Aqui eles vão para uma tabela no Supabase, que fala PostgREST —
+   dá para usar com `fetch` e sem biblioteca nenhuma, como o resto do projeto.
+
+   Para ligar, preencha as duas linhas abaixo e crie a tabela (o SQL está no
+   README). Com `url` vazia nada disso roda e o leitor fica como antes, só com
+   o exportar/importar manual.
+
+   Como funciona: ao abrir, lê o que está no servidor e funde com o local; toda
+   gravação local agenda um envio 1,5 s depois (`agendarEnvio`), e o envio lê
+   de novo antes de gravar, para não derrubar o que outro computador escreveu
+   nesse meio tempo. É fusão, não substituição: nada é apagado dos dois lados. */
+const SYNC = {
+  url: '',                      // ex.: 'https://abcdefghijkl.supabase.co'
+  chave: '',                    // a chave "anon" do projeto (pública por desenho)
+  tabela: 'leitor_dados'
+};
+const syncLigado = () => !!(SYNC.url && SYNC.chave);
+let timerSync = null, salvandoSozinho = false, syncOcupado = false;
+let pendenteEnvio = false, timerEspiada = null;
+const INTERVALO_ESPIADA = 30000;   // relê a nuvem a cada 30 s, para pegar o que outro PC fez
+
+function syncEstado(txt, cor) {
+  const c = $('#syncEstado'); if (!c) return;
+  if (!txt) { c.hidden = true; return; }
+  c.hidden = false; c.textContent = txt;
+  c.style.color = cor || '';
+}
+
+const syncCabecalhos = () => ({
+  apikey: SYNC.chave, Authorization: 'Bearer ' + SYNC.chave, 'Content-Type': 'application/json'
+});
+
+async function syncLer() {
+  const u = SYNC.url + '/rest/v1/' + SYNC.tabela +
+            '?projeto=eq.' + encodeURIComponent(MODELO.chave) + '&select=dados';
+  const r = await fetch(u, { headers: syncCabecalhos() });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const linhas = await r.json();
+  return linhas && linhas.length ? linhas[0].dados : null;
+}
+
+async function syncGravar(dados) {
+  const r = await fetch(SYNC.url + '/rest/v1/' + SYNC.tabela, {
+    method: 'POST',
+    headers: Object.assign(syncCabecalhos(), { Prefer: 'resolution=merge-duplicates,return=minimal' }),
+    body: JSON.stringify([{ projeto: MODELO.chave, dados, atualizado_em: new Date().toISOString() }])
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+}
+
+async function syncEnviar() {
+  if (!syncLigado() || syncOcupado) return;
+  syncOcupado = true;
+  syncEstado('salvando…');
+  try {
+    const remoto = await syncLer();                 // relê antes de gravar
+    if (remoto) { const n = fundirDados(remoto); if (n.total) reaplicarDados(); }
+    await syncGravar(pacoteDados());
+    pendenteEnvio = false;
+    syncEstado('salvo na nuvem');
+  } catch (err) {
+    pendenteEnvio = true;                       // tenta de novo quando a internet voltar
+    syncEstado('sem salvar na nuvem (' + (err && err.message || err) + ')', 'var(--err, #c66)');
+  } finally { syncOcupado = false; }
+}
+
+function agendarEnvio() {
+  if (!syncLigado() || salvandoSozinho) return;
+  clearTimeout(timerSync);
+  timerSync = setTimeout(syncEnviar, 1500);
+}
+
+/* O que este computador tem e a nuvem não tem. Serve para não gravar ao abrir
+   sem necessidade: abrir só grava quando há algo genuinamente novo daqui. */
+function faltamNaNuvem(remoto) {
+  const r = remoto || {};
+  for (const g of Object.keys(edicoes)) if (!(r.edicoes || {})[g]) return true;
+  for (const g of Object.keys(apontamentos)) {
+    const la = (r.apontamentos || {})[g] || [];
+    for (const a of apontamentos[g]) if (!la.some(x => x.id === a.id)) return true;
+  }
+  for (const c of conjuntos) if (!(r.conjuntos || []).some(x => x.id === c.id)) return true;
+  return false;
+}
+
+/* Lê a nuvem e funde. Não grava: abrir ou espiar nunca devolve nada ao servidor.
+   (Gravar ao abrir foi o erro que, no app das Composições, fez um computador com
+   cópia velha sobrescrever trabalho novo só por abrir a tela.) */
+async function syncPuxar(aoAbrir) {
+  if (!syncLigado() || syncOcupado) return;
+  syncOcupado = true;
+  try {
+    const d = await syncLer();
+    const n = d ? fundirDados(d) : { total: 0 };
+    if (n.total) reaplicarDados();
+    syncOcupado = false;
+    if (aoAbrir && faltamNaNuvem(d)) await syncEnviar();   // só o que ainda não subiu
+    else syncEstado(n.total ? 'em dia (chegaram ' + n.total + ')' : 'em dia com a nuvem');
+  } catch (err) {
+    syncOcupado = false;
+    pendenteEnvio = pendenteEnvio || false;
+    syncEstado('sem sincronizar (' + (err && err.message || err) + ')', 'var(--err, #c66)');
+  }
+}
+
+function ligarEspiada() {
+  if (!syncLigado() || timerEspiada) return;
+  timerEspiada = setInterval(() => { if (!document.hidden) syncPuxar(false); }, INTERVALO_ESPIADA);
+  addEventListener('online', () => { syncPuxar(false).then(() => { if (pendenteEnvio) syncEnviar(); }); });
+}
+
+async function syncAoAbrir() {
+  if (!syncLigado()) { syncEstado(''); return; }
+  syncEstado('lendo a nuvem…');
+  await syncPuxar(true);
+  ligarEspiada();
+}
+
+function exportarMeusDados() {
+  const d = pacoteDados();
   baixarArquivo('leitor-ifc-dados-' + MODELO.chave + '-' + d.data.slice(0, 10) + '.json',
                 new Blob([JSON.stringify(d)], { type: 'application/json' }));
 }
@@ -4665,22 +4821,11 @@ function importarMeusDados(texto) {
   try { d = JSON.parse(texto); } catch (err) { return { erro: 'Arquivo não é um JSON válido' }; }
   if (!d || d.formato !== 'leitor-ifc-dados') return { erro: 'Não é uma exportação do leitor' };
 
-  let nEd = 0, nAp = 0, nCj = 0;
-  for (const g of Object.keys(d.edicoes || {})) { edicoes[g] = d.edicoes[g]; nEd++; }
-  for (const g of Object.keys(d.apontamentos || {})) {
-    const lista = apontamentos[g] || (apontamentos[g] = []);
-    for (const a of d.apontamentos[g]) if (!lista.some(x => x.id === a.id)) { lista.push(a); nAp++; }
-  }
-  for (const c of (d.conjuntos || [])) if (!conjuntos.some(x => x.id === c.id)) { conjuntos.push(c); nCj++; }
-
-  for (const e of S.model.elements) aplicarEdicao(e);
-  salvarEdicoes(); salvarApontamentos(); salvarConjuntos();
-  atualizarListasModelo(S.model);
-  aplicarModo(S.modo);
-  renderTabs();
-  painelElemento();
-  atualizarDestaque();
-  return { nEd, nAp, nCj, outro: d.modelo !== MODELO.chave ? (d.modelo || '?') : '' };
+  const n = fundirDados(d);
+  reaplicarDados();
+  agendarEnvio();                               // o que entrou também sobe
+  return { nEd: n.nEd, nAp: n.nAp, nCj: n.nCj,
+           outro: d.modelo !== MODELO.chave ? (d.modelo || '?') : '' };
 }
 
 $('#expDadosBtn').onclick = exportarMeusDados;
