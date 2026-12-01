@@ -415,6 +415,24 @@ a união e o corpo eram selecionados e contados juntos.
   ocultações de outros botões (painel, "Isolar") não são tocadas. É atualizada por
   `atualizarHud`, que toda mudança de seleção ou visibilidade já chama.
 
+- **Ações da seleção na barra do visor** (01/12/2026). Com peças selecionadas a barra
+  traz, além de "Ocultar": **"Salvar seleção"** (cria um conjunto novo ou soma a um já
+  salvo) e **"Mudar sistema"** (dá um sistema às peças, inclusive um nome inédito como
+  "VRP"). As duas abrem um painel `.barpop` preso à barra (`abrirPopupBarra`), e não
+  `prompt()`/`confirm()`, que não funcionam em iframe sem `allow-modals` — o caso da
+  página publicada do Claude. O painel fecha no Esc (ouvinte em **captura**, senão o Esc
+  do visor limparia a seleção antes de o painel sumir), no clique fora e sempre que a
+  barra é redesenhada, porque `atualizarBarraOcultar` começa chamando `fecharPopupBarra`.
+  "Mudar sistema" reaproveita `gravarEdicao(ids, { sistema })`: a edição fica por GUID,
+  `atualizarListasModelo` põe o nome em `M.sistemas` e `aplicarModo` cria o grupo, que
+  **nasce visível** (`antigos.has(chave) ? antigos.get(chave) : true`) e ganha cor — então
+  legenda, filtros, tabelas e quantitativo por sistema acompanham sem tratamento extra.
+  "Voltar ao do IFC" é `{ sistema: null }`, que apaga só esse campo da edição.
+  Conferido no Chromium (01/12/2026) sobre as 26 peças da VRP do 14º: viram o sistema
+  "VRP", seguem visíveis (26/26), entram na legenda como grupo próprio e no quantitativo;
+  Esc fecha o painel sem limpar a seleção; "Voltar ao do IFC" devolve "Outro".
+  Essas 26 peças vêm do IFC no sistema genérico **"Outro"** — não têm sistema próprio.
+
 - **Tabelas: Shift+clique seleciona intervalo.** `cliqueLinha` guarda a última
   linha clicada como âncora (`ancoraTabela`) e seleciona tudo entre ela e a
   linha atual; a âncora não muda no Shift+clique. Ctrl/Cmd+clique soma ou tira
