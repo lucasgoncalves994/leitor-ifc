@@ -4111,11 +4111,12 @@ function detalheElemento(p, e, compacto) {
     // 2. tipo de tubo
     const kp2 = el('div', 'kp tp');
     kp2.appendChild(el('div', 'k', 'Tipo'));
-    kp2.appendChild(el('div', 'v', nomeEl(e) || '—'));
-    // com nome editado, mostrar "família:tipo" inteiro: só o tipo ("Standard")
-    // não identifica a peça, e era justamente aí que a família sumia
-    kp2.appendChild(el('div', 'src', e.nomeEd ? 'nome editado · original: ' + (famTipo(e) || '—')
-                                              : (e.familia ? 'família: ' + e.familia : '')));
+    /* O cartão mostra sempre "Família:Tipo", que é o que identifica a peça. Antes
+       mostrava `nomeEl`, então um nome editado à mão aparecia sob o rótulo "Tipo" —
+       "VRP - 03" é apelido, não tipo, e a família sumia justamente aí. O nome
+       editado passou para a nota, que é onde ele não se confunde com o dado do IFC. */
+    kp2.appendChild(el('div', 'v', famTipo(e) || nomeEl(e) || '—'));
+    if (e.nomeEd) kp2.appendChild(el('div', 'src', 'nome editado: ' + e.nomeEd));
     kps.appendChild(kp2);
 
     // 3. sistema
@@ -4130,7 +4131,7 @@ function detalheElemento(p, e, compacto) {
   const dl = el('dl', 'props');
   if (compacto) linhaProp(dl, 'Sistema', e.sistema || e.sistemaClasse);
   linhaProp(dl, 'Categoria', e.categoria);
-  linhaProp(dl, 'Família e tipo', famTipo(e));
+  if (compacto) linhaProp(dl, 'Família e tipo', famTipo(e));   // fora do compacto o cartão já mostra
   if (!compacto) linhaProp(dl, 'Classe IFC', e.ifcType);
   if (ehLinear(e) && e.comprimento) linhaProp(dl, 'Comprimento', fmt(e.comprimento, 3) + ' m');
   if (e.parede) linhaProp(dl, 'Parede', fmt(e.parede, 1) + ' mm');

@@ -179,11 +179,18 @@ Entra como linha própria no painel da peça, logo abaixo de "Categoria", e é o
 identifica a peça quando o nome foi editado à mão. Reserva para quem não tem `objType`
 (as uniões sintéticas montam o seu): `familia + ':' + tipo`.
 
-O cartão "Tipo" do cabeçalho mostrava **só `e.tipo`** quando havia nome editado
-(`'original: ' + (e.tipo || e.familia)`), e `tipo` sozinho costuma ser "Standard" — a
-família sumia justamente no caso em que ela mais faz falta. Passou a mostrar o
-"Família:Tipo" inteiro. Sem nome editado o cartão continua mostrando `família: …`, como
-antes.
+O cartão "Tipo" do cabeçalho mostra **sempre `famTipo(e)`**. Antes mostrava `nomeEl`,
+então um nome editado à mão aparecia sob o rótulo "Tipo" — "VRP - 03" é apelido, não
+tipo, e sob esse rótulo mentia. O nome editado passou para a nota do cartão
+(`nome editado: VRP - 03`), que é onde não se confunde com o dado do IFC; sem edição não
+há nota. A linha "Família e tipo" na lista de propriedades ficou **só para o painel
+compacto** (a peça em foco dentro de um conjunto), onde não há cartão: fora dele o
+cartão já mostra o mesmo texto, e repetir seria ruído.
+
+Um limite a saber: `Família:Tipo` identifica a família, não a peça exata. Neste modelo
+os joelhos saem todos como `Joelho 45_90 - …:Standard`, e a "Descrição" também vem
+`Joelho 45o/90o …` — nenhum dos dois diz se é o de 45° ou o de 90°. Quem separa é a
+bitola e a geometria.
 
 **Conferência de referência:** o comprimento calculado na geometria bate com a
 propriedade `Length` do arquivo com erro de 4,4 × 10⁻¹⁶ m. Se mexer na cadeia de
