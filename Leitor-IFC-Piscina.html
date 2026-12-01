@@ -2714,6 +2714,7 @@ function laco() {
   requestAnimationFrame(laco);
   if (!renderer || !scene || !precisaRender) return;
   precisaRender = false;
+  talvezRecortar();
 
   const fanReal = meshFantasma.visible;
   if (fanReal && performance.now() - ultimoMovimento < ATRASO_CONTORNO) {
@@ -2883,7 +2884,9 @@ function idsDestacados() {
   return null;
 }
 
-function atualizarVisibilidade() {
+/* Preenche os buffers de índice das três malhas. Com `usarTronco`, deixa de fora
+   quem não cruza o tronco de visão — ver talvezRecortar(). */
+function preencherBuffers(usarTronco) {
   const M = S.model, els = M.elements, src = M.indices;
   const destaque = S.focar ? idsDestacados() : null;
   nSolido = 0; nFantasma = 0; nContexto = 0;
@@ -2891,19 +2894,23 @@ function atualizarVisibilidade() {
   for (let i = 0; i < els.length; i++) {
     const e = els[i];
     if (!e.iCount) continue;
+    if (usarTronco && !dentroDoTronco(e)) continue;   // fora da tela: nem desenha
     if (elementoVisivel(i)) {
       // com uma seleção ativa, o resto do modelo vai para a malha esmaecida
+      // cópia de bloco (set/fill) no lugar de laço índice a índice: são milhões
+      // de posições por chamada, e o laço em JS custava ~7x mais
+      const faixa = src.subarray(e.iStart, e.iStart + e.iCount);
       if (destaque && !destaque.has(i)) {
-        for (let k = 0; k < e.iCount; k++) idxContexto[nContexto + k] = src[e.iStart + k];
-        for (let k = 0; k < e.iCount / 3; k++) triContexto[tc + k] = i;
+        idxContexto.set(faixa, nContexto);
+        triContexto.fill(i, tc, tc + e.iCount / 3);
         nContexto += e.iCount; tc += e.iCount / 3;
       } else {
-        for (let k = 0; k < e.iCount; k++) idxSolido[nSolido + k] = src[e.iStart + k];
-        for (let k = 0; k < e.iCount / 3; k++) triSolido[t + k] = i;
+        idxSolido.set(faixa, nSolido);
+        triSolido.fill(i, t, t + e.iCount / 3);
         nSolido += e.iCount; t += e.iCount / 3;
       }
     } else if (S.ghost) {
-      for (let k = 0; k < e.iCount; k++) idxFantasma[nFantasma + k] = src[e.iStart + k];
+      idxFantasma.set(src.subarray(e.iStart, e.iStart + e.iCount), nFantasma);
       nFantasma += e.iCount;
     }
   }
@@ -2915,9 +2922,85 @@ function atualizarVisibilidade() {
   geomContexto.setDrawRange(0, nContexto);
   meshFantasma.visible = S.ghost && nFantasma > 0;
   meshContexto.visible = nContexto > 0;
+}
+
+function atualizarVisibilidade() {
+  preencherBuffers(false);
+  corteAtivo = false; assinaturaCorte = '';   // o corte é reavaliado no próximo quadro
   atualizarSelecao();
   atualizarHud();
   precisaRender = true;
+}
+
+/* ---------------------------------------------------------
+   Corte pelo tronco de visão (01/12/2026)
+   ---------------------------------------------------------
+   O custo do quadro é proporcional aos triângulos desenhados: medido neste
+   projeto, ~900 ms por milhão no renderizador por software do teste, e o hidro
+   tem 4.388.774. Como a geometria é uma malha só, o three.js não tem objetos
+   para descartar sozinho — com a vista aproximada, o modelo inteiro continuava
+   sendo desenhado com quase tudo fora da tela. Era isso que deixava o zoom pesado.
+
+   Aqui as caixas envolventes que cada peça já guarda (`e.min`/`e.max`) são
+   testadas contra os 6 planos do tronco, e os buffers são refeitos só com quem
+   cruza. Três cuidados:
+   - **Folga.** O tronco é alargado em 8% do raio da órbita, senão um movimento
+     pequeno revelaria buracos na borda antes do corte seguinte.
+   - **Só quando compensa.** O teste é barato (~1 ms para 8 mil caixas), mas
+     refazer o buffer custa ~22 ms. Se o corte não tira ao menos 40% dos
+     triângulos, ele é descartado e a malha volta inteira — numa vista afastada
+     cortar seria só despesa.
+   - **Não é ocultar.** Nada disso toca contagem, HUD, tabelas ou quantitativo:
+     "fora da tela" não é "oculto". Só os buffers de desenho mudam. */
+const INTERVALO_CORTE = 120;     // ms entre avaliações, no máximo
+const GANHO_MINIMO = 0.4;        // só corta se tirar ao menos 40% dos triângulos
+let ultimoCorte = 0, corteAtivo = false, assinaturaCorte = '';
+const tronco = new THREE.Frustum(), matTronco = new THREE.Matrix4(), caixaEl = new THREE.Box3();
+
+function montarTronco(folga) {
+  cam.updateMatrixWorld();
+  matTronco.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+  tronco.setFromProjectionMatrix(matTronco);
+  // os planos apontam para dentro: aumentar a constante afasta o plano, alargando
+  if (folga) for (const pl of tronco.planes) pl.constant += folga;
+}
+
+function dentroDoTronco(e) {
+  if (!e.min || !e.max) return true;
+  caixaEl.min.set(e.min[0], e.min[1], e.min[2]);
+  caixaEl.max.set(e.max[0], e.max[1], e.max[2]);
+  return tronco.intersectsBox(caixaEl);
+}
+
+const assinaturaCamera = () =>
+  [cam.position.x, cam.position.y, cam.position.z,
+   orb.alvo.x, orb.alvo.y, orb.alvo.z, orb.r].map(v => v.toFixed(3)).join(',');
+
+function talvezRecortar() {
+  if (!S.model || !cam) return;
+  const agora = performance.now();
+  if (agora - ultimoCorte < INTERVALO_CORTE) return;
+  const ass = assinaturaCamera();
+  if (ass === assinaturaCorte) return;          // câmera parada: nada muda
+  ultimoCorte = agora; assinaturaCorte = ass;
+
+  montarTronco(orb.r * 0.08);
+  const els = S.model.elements;
+  let dentro = 0, tudo = 0;
+  for (let i = 0; i < els.length; i++) {
+    const e = els[i];
+    if (!e.iCount) continue;
+    if (!elementoVisivel(i) && !S.ghost) continue;
+    const n = e.iCount / 3;
+    tudo += n;
+    if (dentroDoTronco(e)) dentro += n;
+  }
+  if (dentro > tudo * (1 - GANHO_MINIMO)) {     // cortar não compensaria
+    if (corteAtivo) { preencherBuffers(false); corteAtivo = false; }
+    return;
+  }
+  preencherBuffers(true);
+  corteAtivo = true;
 }
 
 // toda mudança de seleção refaz a divisão entre destaque e contexto

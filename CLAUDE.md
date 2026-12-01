@@ -398,11 +398,46 @@ a união e o corpo eram selecionados e contados juntos.
   fantasma tem ~230 mil triângulos translúcidos e dobrou o custo do quadro (10,8 →
   20,6 ms medidos). `laco` não o desenha enquanto a câmera se move (mesmo
   `ATRASO_CONTORNO`) e o restaura na sequência. O custo restante do arraste é o dos
-  triângulos visíveis (Lambert, dupla face); se ainda pesar, o próximo passo é
-  reduzir o pixel ratio durante o movimento.
+  triângulos visíveis (Lambert, dupla face). **Reduzir o pixel ratio durante o
+  movimento, que ficava aqui como próximo passo, foi medido e não resolve:** com o
+  hidro na tela, ir de ratio 2 para 1 melhorou só 1,1x (3.809 → 3.595 ms por quadro),
+  porque o custo é de geometria, não de pixels. O que resolveu foi o corte pelo
+  tronco de visão, abaixo.
   **Não usar mudança de número da peça como critério de borda:** tubo e conexão
   se sobrepõem na mesma superfície e o número alterna em manchas, gerando
   emendas falsas dentro das conexões (foi a 1ª versão, rejeitada).
+
+- **Corte pelo tronco de visão** (`talvezRecortar`, `dentroDoTronco`, 01/12/2026).
+  O custo do quadro é proporcional aos triângulos desenhados, e linear: medido neste
+  projeto, 192 mil triângulos custaram 137 ms e 4,39 milhões custaram 3.913 ms
+  (~900 ms por milhão no renderizador por software do contêiner de teste). Como a
+  geometria é uma malha só, o three.js não tem objeto para descartar sozinho, então
+  com a vista aproximada o modelo inteiro seguia sendo desenhado com quase tudo fora
+  da tela — era isso que deixava o zoom pesado no hidro (4.388.774 triângulos).
+  `preencherBuffers(true)` refaz os buffers deixando de fora quem não cruza o tronco,
+  testando contra os 6 planos a caixa envolvente que cada peça já guarda.
+  - **Folga de 8% do raio da órbita** no tronco: sem ela um movimento pequeno
+    revelaria buracos na borda antes da avaliação seguinte.
+  - **Só corta quando compensa:** o teste é barato (~1 ms para 8 mil caixas), mas
+    refazer o buffer custa ~22 ms. Se o corte não tira ao menos 40% dos triângulos
+    (`GANHO_MINIMO`), ele é descartado e a malha volta inteira. Em vista afastada o
+    corte fica desligado (`corteAtivo = false`) e nada muda.
+  - Avaliado no máximo a cada 120 ms (`INTERVALO_CORTE`) e só quando a câmera mudou
+    (assinatura de posição, alvo e raio), dentro do `laco` e antes de desenhar: com a
+    câmera parada não custa nada.
+  - **Fora da tela não é oculto.** O corte mexe só nos buffers de desenho; HUD,
+    contagens, tabelas e quantitativo seguem com `elementoVisivel`, intactos.
+  Medido na estação de VRP do hidro: 4.388.774 → 207.122 triângulos (95% a menos) e
+  1.659 → 315 ms por quadro (5,3x). Conferido **pixel a pixel** contra a mesma vista
+  sem corte (0 pixel diferente de 891.902) em três casos: vista simples, com seleção
+  (destaque + contexto esmaecido) e com fantasma ligado. Os números absolutos vêm de
+  um renderizador por software, sem GPU; o que vale em qualquer máquina é a redução
+  de triângulos.
+
+- **`atualizarVisibilidade` copia por bloco.** Os laços que montavam os buffers
+  índice a índice viraram `TypedArray.set` sobre `subarray`, e `fill` para o mapa de
+  triângulos: 102 → 21,9 ms no hidro (4,7x). Vale para toda mudança de visibilidade e
+  de seleção, não só para o corte.
 
 - **Barra de ocultação no visor** (`#barraOcultar`, `atualizarBarraOcultar`).
   Com peça(s) selecionada(s) aparece "Ocultar peça / N peças"; o primeiro uso liga
