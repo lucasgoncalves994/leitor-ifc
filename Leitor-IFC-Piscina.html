@@ -3489,6 +3489,22 @@ const nomeEl = (e) => e.nomeEd || e.tipo || e.familia;
 /* "Família:Tipo" como o Revit exporta em ObjectType — é o que identifica a peça
    quando o nome foi editado à mão, já que `tipo` sozinho costuma ser "Standard". */
 const famTipo = (e) => e.objType || [e.familia, e.tipo].filter(Boolean).join(':');
+/* Como a peça se identifica numa lista, sem ruído. O Revit enche os dois lados
+   com rótulos que não dizem nada: nas conexões o tipo é "Standard" (quem
+   identifica é a família), nos tubos a família é "Tipos de tubos" (quem
+   identifica é o tipo). Aqui a parte genérica cai e sobra o que nomeia a peça:
+   "Joelho 45_90 - Agua Fria_Soldavel - MEP - Tigre" e "Tubo Marrom - Água Fria".
+   O apelido editado à mão entra no fim, quando existe. `famTipo` continua
+   devolvendo "Família:Tipo" inteiro para o painel e para o Excel. */
+const GENERICO = /^(standard|padr[ãa]o|default|tipos? de tubos?|pipe types?)$/i;
+const rotuloPeca = (e) => {
+  const f = (e.familia || '').trim(), t = (e.tipo || '').trim();
+  const partes = [];
+  if (f && !GENERICO.test(f)) partes.push(f);
+  if (t && !GENERICO.test(t) && t !== f) partes.push(t);
+  const base = partes.join(' · ') || famTipo(e) || e.categoria || '';
+  return base + (e.nomeEd ? ' · ' + e.nomeEd : '');
+};
 
 function aplicarEdicao(e) {
   if (!e.orig) e.orig = { sistemaClasse: e.sistemaClasse, sistema: e.sistema, sistemas: e.sistemas, dn: e.dn, dnFonte: e.dnFonte, dnPortas: e.dnPortas, dnParam: e.dnParam };
@@ -4096,7 +4112,7 @@ function abrirPopupApontamento(ev) {
   const box = el('div'); box.id = 'popupApont'; box.className = 'apopup';
   const ab = abertosDe(e);
   box.appendChild(el('div', 'ptit', 'Novo apontamento'));
-  box.appendChild(el('div', 'psub', (nomeEl(e) || e.categoria) + (e.dn ? ' · DN ' + e.dn : '') + ' · ' + e.sistemaClasse +
+  box.appendChild(el('div', 'psub', (rotuloPeca(e) || e.categoria) + (e.dn ? ' · DN ' + e.dn : '') + ' · ' + e.sistemaClasse +
     (ab ? ' · ' + ab + (ab === 1 ? ' aberto' : ' abertos') : '')));
   const ta = el('textarea'); ta.rows = 3; ta.placeholder = 'Escreva o apontamento…';
   const acoes = el('div', 'row'); acoes.style.marginTop = '7px';
@@ -4150,7 +4166,7 @@ function renderApontamentos() {
   const linha = ({ a, e }) => ({
     _el: e ? e.i : null,
     _cls: a.resolvido ? 'feito' : null,
-    c: [a.resolvido ? '✓ concluído' : '● pendente', e ? (nomeEl(e) || e.categoria) : '(peça não está neste modelo)',
+    c: [a.resolvido ? '✓ concluído' : '● pendente', e ? (rotuloPeca(e) || e.categoria) : '(peça não está neste modelo)',
       e ? e.sistemaClasse : '', e ? pill(e.dn) : '', a.texto, dataBr(a.data), e ? e.tag : '']
   });
   const linhas = [];
@@ -4200,7 +4216,7 @@ function exportarApontamentos(lista) {
   const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
   const linhas = [['Status', 'Peça', 'Sistema', 'Diâmetro (mm)', 'Apontamento', 'Data', 'ID no Revit', 'GUID']];
   for (const { g, a, e } of lista)
-    linhas.push([a.resolvido ? 'concluído' : 'pendente', e ? (nomeEl(e) || e.categoria) : '', e ? e.sistemaClasse : '',
+    linhas.push([a.resolvido ? 'concluído' : 'pendente', e ? (rotuloPeca(e) || e.categoria) : '', e ? e.sistemaClasse : '',
       e && e.dn ? e.dn : '', a.texto, dataBr(a.data), e ? e.tag : '', g]);
   const csv = '﻿' + linhas.map(l => l.map(esc).join(';')).join('\r\n');   // BOM + ";" abrem certo no Excel em português
   baixarArquivo('apontamentos-piscina.csv', new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -4536,11 +4552,11 @@ function renderCorpoElementos() {
   const comMarca = S.model.elements.some(e => e.marca);   // só o IFC com "Marca" (Revit)
   const linhas = corte.map(e => ({
     _el: e.i,
-    c: [e.categoria, (e.editado ? '✎ ' : '') + (abertosDe(e) ? '💬' + abertosDe(e) + ' ' : '') + (nomeEl(e) || ''), pill(e.dn), e.sistemaClasse]
+    c: [e.categoria, (e.editado ? '✎ ' : '') + (abertosDe(e) ? '💬' + abertosDe(e) + ' ' : '') + (rotuloPeca(e) || ''), pill(e.dn), e.sistemaClasse]
       .concat(comMarca ? [e.marca || ''] : [], [ehLinear(e) && e.comprimento ? fmt(e.comprimento, 3) : '', e.tag])
   }));
   alvo.innerHTML = '';
-  alvo.appendChild(tabela([{ t: 'Categoria' }, { t: 'Tipo' }, { t: 'Diâmetro' }, { t: 'Sistema' }]
+  alvo.appendChild(tabela([{ t: 'Categoria' }, { t: 'Família e tipo' }, { t: 'Diâmetro' }, { t: 'Sistema' }]
     .concat(comMarca ? [{ t: 'Marca' }] : [], [{ t: 'Comprimento (m)', n: 1 }, { t: 'ID no Revit', n: 1 }]), linhas));
   marcarLinha();
 }

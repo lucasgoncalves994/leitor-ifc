@@ -192,6 +192,24 @@ os joelhos saem todos como `Joelho 45_90 - …:Standard`, e a "Descrição" tamb
 `Joelho 45o/90o …` — nenhum dos dois diz se é o de 45° ou o de 90°. Quem separa é a
 bitola e a geometria.
 
+### `rotuloPeca`: como a peça se identifica nas listas (02/12/2026)
+
+A aba Elementos mostrava `nomeEl(e)`, que cai em `e.tipo` — e **nas conexões o tipo é
+"Standard"**, que não diz nada: a tabela ficava com dezenas de linhas "Standard" sem como
+saber se era joelho, luva ou tê. Nos tubos o problema é o oposto: o tipo
+("Tubo Marrom - Água Fria") identifica e a família ("Tipos de tubos") é que é o ruído.
+
+`rotuloPeca(e)` monta o rótulo descartando a parte genérica (`GENERICO`: standard,
+padrão, default, tipos de tubos): sobra `Joelho 45_90 - Agua Fria_Soldavel - MEP - Tigre`
+na conexão e `Tubo Marrom - Água Fria` no tubo. O apelido editado à mão entra no fim
+(`· VRP - 03`), depois do `✎`. Usado na **aba Elementos** (cabeçalho "Família e tipo"),
+na **aba Apontamentos**, no **CSV de apontamentos** e no **popup de apontamento**.
+
+`famTipo(e)` segue devolvendo `Família:Tipo` inteiro, que é o que o painel da peça e o
+Excel mostram — ali o valor cru é o certo. As tabelas de **Peças e dispositivos** já
+traziam Família e Tipo em colunas separadas e não mudaram.
+Conferido no hidro: das 190 conexões na tela, nenhuma aparece mais como "Standard".
+
 **Conferência de referência:** o comprimento calculado na geometria bate com a
 propriedade `Length` do arquivo com erro de 4,4 × 10⁻¹⁶ m. Se mexer na cadeia de
 posicionamento, refazer essa comparação.
