@@ -192,6 +192,32 @@ os joelhos saem todos como `Joelho 45_90 - …:Standard`, e a "Descrição" tamb
 `Joelho 45o/90o …` — nenhum dos dois diz se é o de 45° ou o de 90°. Quem separa é a
 bitola e a geometria.
 
+### Ângulo da conexão (02/12/2026)
+
+`el.angulo` (graus, de `anguloParam`) vem do parâmetro **`Cotas.Ângulo`** do Revit — o
+mesmo conjunto do `Tamanho`. Existe porque o nome da família ("Joelho 45_90 - …") e a
+"Descrição do Material" ("Joelho 45º/90º…") são **idênticos para os dois ângulos**, então
+nada no nome dizia se o joelho era de 45° ou de 90°. O Revit grava 89,9999988 onde quer
+dizer 90, por isso o valor é arredondado a 1 casa; o que sobra de fora de 45/90 é real
+(2 joelhos de 45,2° no hidro) e fica como veio.
+
+- **O quantitativo separava errado.** `descricao` é chave do agrupamento e é igual para os
+  dois ângulos, então os 1.348 joelhos de 90° e os 203 de 45° eram **somados numa linha**.
+  O ângulo agora entra na chave de `quantitativos` (e na `_chave` das linhas, senão duas
+  linhas se destacariam juntas), com coluna **Ângulo** nas duas abas de peças — só quando
+  o IFC traz, como `Descrição`.
+- **Rótulo.** `comAngulo` troca o "45_90" do nome pelo ângulo real:
+  `Joelho 90° - Agua Fria_Soldavel - MEP - Tigre`; se o nome não tem o trecho, o ângulo vai
+  no fim. Só para joelho/curva/cotovelo (`EH_JOELHO`): num tê o 90° é a derivação e seria
+  ruído. O painel da peça ganhou a linha **Ângulo**, e a busca da aba Elementos acha `45°`.
+- **Excel.** Coluna **R** (`Ângulo (°)`) no **fim** da aba Elementos, de propósito: as
+  fórmulas citam as colunas por letra (F, G, H, I, J, K) e inserir no meio deslocaria tudo.
+  Nas abas de peças o ângulo fica entre Bitola e Descrição e entra na fórmula de contagem
+  (`R = ângulo`). A célula vazia casa com a vazia, como já era com a descrição.
+- Conferido no hidro: 1.553 joelhos "45_90" = 1.348 de 90° + 203 de 45° + 2 de 45,2°;
+  4.598 peças antes e depois; e **346 valores do Excel batem com o recálculo do
+  LibreOffice (0 divergências)**.
+
 ### `rotuloPeca`: como a peça se identifica nas listas (02/12/2026)
 
 A aba Elementos mostrava `nomeEl(e)`, que cai em `e.tipo` — e **nas conexões o tipo é

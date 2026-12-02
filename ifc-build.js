@@ -161,6 +161,16 @@ function numParam(props, conj, nome) {
   return p && isFinite(p.num) ? p.num : null;
 }
 
+/* Ângulo da conexão, em graus, como o Revit o exporta no conjunto "Cotas".
+   O Revit grava 89,9999988 onde quer dizer 90, então arredonda a 1 casa; o que
+   sobra de fora de 45/90 é real (há joelhos de 52,2° neste modelo) e fica como veio.
+   Existe porque o nome da família ("Joelho 45_90") e a "Descrição do Material"
+   ("Joelho 45º/90º…") são os mesmos para os dois ângulos e não distinguem nada. */
+function anguloParam(props) {
+  const v = numParam(props, 'Cotas', 'Ângulo');
+  return v == null ? null : Math.round(v * 10) / 10;
+}
+
 // "Ø75-Ø60-Ø60" -> [75, 60] (bitolas distintas, da maior para a menor, em mm)
 function dnPorTamanho(txt) {
   const nums = String(txt == null ? '' : txt).match(/\d+(?:[.,]\d+)?/g) || [];
@@ -350,6 +360,7 @@ async function buildIfcModel(text, onProgress) {
     el.marca = textoParam(props, 'Dados de identidade', 'Marca');
     el.comentarios = textoParam(props, 'Dados de identidade', 'Comentários');
     el.descricao = textoParam(props, 'Dados de identidade', 'Descrição do Material');
+    el.angulo = anguloParam(props);
     el.nomeSistema = textoParam(props, 'Mecânica', 'Nome do sistema');
     el.materialSistema = textoParam(props, 'Mecânica', 'Material');
     el.hmtPa = numParam(props, 'Mecânica', 'HMT');                 // altura manométrica (Pa presumido)
@@ -433,7 +444,7 @@ async function buildIfcModel(text, onProgress) {
             tipoIfc: '', ifcType: el.ifcType,
             dn: el.dn, dnFonte: el.dn ? 'porta' : '', dnPortas: [], dnParam: '', dnGeom: 0,
             // a união não é o equipamento: não herda marca, descrição, vazão nem HMT dele
-            marca: '', comentarios: '', descricao: '', hmtPa: null, vazaoLs: null,
+            marca: '', comentarios: '', descricao: '', angulo: null, hmtPa: null, vazaoLs: null,
             comprimento: 0, eixo: null, linear: false,
             partes: undefined, parteDe: el.i, sintetico: true
           });
@@ -537,9 +548,12 @@ function quantitativos(model, filtro) {
     // dentro do mesmo tipo; sem ela (R00) o agrupamento é o de antes.
     const descricao = e.descricao || '';
     const base = {
-      categoria: e.categoria, familia: e.familia, tipo: e.tipo, objType: e.objType, bitola, descricao
+      categoria: e.categoria, familia: e.familia, tipo: e.tipo, objType: e.objType, bitola, descricao,
+      angulo: e.angulo == null ? null : e.angulo
     };
-    const k = e.objType + '\u0000' + bitola + '\u0000' + descricao;
+    // o ângulo entra na chave: a descrição do Revit é a mesma para joelho de 45° e de 90°,
+    // então sem ele as duas contagens se somavam numa linha só
+    const k = e.objType + '\u0000' + bitola + '\u0000' + descricao + '\u0000' + (e.angulo == null ? '' : e.angulo);
     const cur = pecas.get(k) || Object.assign({ n: 0, ids: [] }, base);
     cur.n++; cur.ids.push(e.i);
     pecas.set(k, cur);
@@ -557,10 +571,12 @@ function quantitativos(model, filtro) {
     porSistemaDN: [...porSistemaDN.values()].sort((a, b) => a.sistema.localeCompare(b.sistema) || a.dn - b.dn),
     pecas: [...pecas.values()].sort((a, b) =>
       a.categoria.localeCompare(b.categoria) || a.objType.localeCompare(b.objType) ||
-      a.bitola.localeCompare(b.bitola) || a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true })),
+      a.bitola.localeCompare(b.bitola) || a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true }) ||
+      (a.angulo == null ? -1 : a.angulo) - (b.angulo == null ? -1 : b.angulo)),
     pecasPorSistema: [...pecasPorSistema.values()].sort((a, b) =>
       a.sistema.localeCompare(b.sistema, 'pt-BR') || a.categoria.localeCompare(b.categoria) ||
       a.objType.localeCompare(b.objType) || a.bitola.localeCompare(b.bitola, 'pt-BR', { numeric: true }) ||
-      a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true }))
+      a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true }) ||
+      (a.angulo == null ? -1 : a.angulo) - (b.angulo == null ? -1 : b.angulo))
   };
 }

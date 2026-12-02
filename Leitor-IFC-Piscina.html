@@ -1476,6 +1476,16 @@ function numParam(props, conj, nome) {
   return p && isFinite(p.num) ? p.num : null;
 }
 
+/* Ângulo da conexão, em graus, como o Revit o exporta no conjunto "Cotas".
+   O Revit grava 89,9999988 onde quer dizer 90, então arredonda a 1 casa; o que
+   sobra de fora de 45/90 é real (há joelhos de 52,2° neste modelo) e fica como veio.
+   Existe porque o nome da família ("Joelho 45_90") e a "Descrição do Material"
+   ("Joelho 45º/90º…") são os mesmos para os dois ângulos e não distinguem nada. */
+function anguloParam(props) {
+  const v = numParam(props, 'Cotas', 'Ângulo');
+  return v == null ? null : Math.round(v * 10) / 10;
+}
+
 // "Ø75-Ø60-Ø60" -> [75, 60] (bitolas distintas, da maior para a menor, em mm)
 function dnPorTamanho(txt) {
   const nums = String(txt == null ? '' : txt).match(/\d+(?:[.,]\d+)?/g) || [];
@@ -1665,6 +1675,7 @@ async function buildIfcModel(text, onProgress) {
     el.marca = textoParam(props, 'Dados de identidade', 'Marca');
     el.comentarios = textoParam(props, 'Dados de identidade', 'Comentários');
     el.descricao = textoParam(props, 'Dados de identidade', 'Descrição do Material');
+    el.angulo = anguloParam(props);
     el.nomeSistema = textoParam(props, 'Mecânica', 'Nome do sistema');
     el.materialSistema = textoParam(props, 'Mecânica', 'Material');
     el.hmtPa = numParam(props, 'Mecânica', 'HMT');                 // altura manométrica (Pa presumido)
@@ -1748,7 +1759,7 @@ async function buildIfcModel(text, onProgress) {
             tipoIfc: '', ifcType: el.ifcType,
             dn: el.dn, dnFonte: el.dn ? 'porta' : '', dnPortas: [], dnParam: '', dnGeom: 0,
             // a união não é o equipamento: não herda marca, descrição, vazão nem HMT dele
-            marca: '', comentarios: '', descricao: '', hmtPa: null, vazaoLs: null,
+            marca: '', comentarios: '', descricao: '', angulo: null, hmtPa: null, vazaoLs: null,
             comprimento: 0, eixo: null, linear: false,
             partes: undefined, parteDe: el.i, sintetico: true
           });
@@ -1852,9 +1863,12 @@ function quantitativos(model, filtro) {
     // dentro do mesmo tipo; sem ela (R00) o agrupamento é o de antes.
     const descricao = e.descricao || '';
     const base = {
-      categoria: e.categoria, familia: e.familia, tipo: e.tipo, objType: e.objType, bitola, descricao
+      categoria: e.categoria, familia: e.familia, tipo: e.tipo, objType: e.objType, bitola, descricao,
+      angulo: e.angulo == null ? null : e.angulo
     };
-    const k = e.objType + '\u0000' + bitola + '\u0000' + descricao;
+    // o ângulo entra na chave: a descrição do Revit é a mesma para joelho de 45° e de 90°,
+    // então sem ele as duas contagens se somavam numa linha só
+    const k = e.objType + '\u0000' + bitola + '\u0000' + descricao + '\u0000' + (e.angulo == null ? '' : e.angulo);
     const cur = pecas.get(k) || Object.assign({ n: 0, ids: [] }, base);
     cur.n++; cur.ids.push(e.i);
     pecas.set(k, cur);
@@ -1872,11 +1886,13 @@ function quantitativos(model, filtro) {
     porSistemaDN: [...porSistemaDN.values()].sort((a, b) => a.sistema.localeCompare(b.sistema) || a.dn - b.dn),
     pecas: [...pecas.values()].sort((a, b) =>
       a.categoria.localeCompare(b.categoria) || a.objType.localeCompare(b.objType) ||
-      a.bitola.localeCompare(b.bitola) || a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true })),
+      a.bitola.localeCompare(b.bitola) || a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true }) ||
+      (a.angulo == null ? -1 : a.angulo) - (b.angulo == null ? -1 : b.angulo)),
     pecasPorSistema: [...pecasPorSistema.values()].sort((a, b) =>
       a.sistema.localeCompare(b.sistema, 'pt-BR') || a.categoria.localeCompare(b.categoria) ||
       a.objType.localeCompare(b.objType) || a.bitola.localeCompare(b.bitola, 'pt-BR', { numeric: true }) ||
-      a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true }))
+      a.descricao.localeCompare(b.descricao, 'pt-BR', { numeric: true }) ||
+      (a.angulo == null ? -1 : a.angulo) - (b.angulo == null ? -1 : b.angulo))
   };
 }
 
@@ -3497,12 +3513,24 @@ const famTipo = (e) => e.objType || [e.familia, e.tipo].filter(Boolean).join(':'
    O apelido editado à mão entra no fim, quando existe. `famTipo` continua
    devolvendo "Família:Tipo" inteiro para o painel e para o Excel. */
 const GENERICO = /^(standard|padr[ãa]o|default|tipos? de tubos?|pipe types?)$/i;
+const fmtAng = (a) => String(a).replace('.', ',') + '°';
+/* O nome da família ("Joelho 45_90 - …") cobre os dois ângulos e não diz qual é o
+   da peça. Quando o IFC traz o ângulo, ele entra no lugar do "45_90"; se o nome
+   não tem esse trecho, entra no fim. Só para joelho/curva/cotovelo: num tê o
+   90° é só a derivação e seria ruído. */
+const EH_JOELHO = /joelho|curva|cotovelo/i;
+function comAngulo(txt, e) {
+  if (e.angulo == null || !EH_JOELHO.test(txt)) return txt;
+  const g = fmtAng(e.angulo);
+  const sub = txt.replace(/\b45\s*[_/]\s*90\b|\b90\s*[_/]\s*45\b/, g);
+  return sub !== txt ? sub : txt + ' · ' + g;
+}
 const rotuloPeca = (e) => {
   const f = (e.familia || '').trim(), t = (e.tipo || '').trim();
   const partes = [];
   if (f && !GENERICO.test(f)) partes.push(f);
   if (t && !GENERICO.test(t) && t !== f) partes.push(t);
-  const base = partes.join(' · ') || famTipo(e) || e.categoria || '';
+  const base = comAngulo(partes.join(' · ') || famTipo(e) || e.categoria || '', e);
   return base + (e.nomeEd ? ' · ' + e.nomeEd : '');
 };
 
@@ -4264,6 +4292,7 @@ function detalheElemento(p, e, compacto) {
   if (compacto) linhaProp(dl, 'Sistema', e.sistema || e.sistemaClasse);
   linhaProp(dl, 'Categoria', e.categoria);
   if (compacto) linhaProp(dl, 'Família e tipo', famTipo(e));   // fora do compacto o cartão já mostra
+  if (e.angulo != null) linhaProp(dl, 'Ângulo', fmtAng(e.angulo));
   if (!compacto) linhaProp(dl, 'Classe IFC', e.ifcType);
   if (ehLinear(e) && e.comprimento) linhaProp(dl, 'Comprimento', fmt(e.comprimento, 3) + ' m');
   if (e.parede) linhaProp(dl, 'Parede', fmt(e.parede, 1) + ' mm');
@@ -4474,14 +4503,15 @@ function renderPecas(Q) {
     { textContent: 'Clique numa linha para destacar essas peças no 3D e percorrê-las uma a uma. A bitola vem do parâmetro "Tamanho" do IFC quando existe; ' +
       'senão, dos diâmetros dos tubos ligados às portas da peça (por isso reduções e tês aparecem com duas ou três medidas).' +
       (comDesc ? ' A descrição é a "Descrição do Material" do Revit.' : '') }));
+  const comAng = Q.pecas.some(r => r.angulo != null);     // só o IFC que traz o ângulo
   const linhas = Q.pecas.map(r => ({
-    _els: r.ids, _chave: 'pc:' + r.objType + ':' + r.bitola + ':' + r.descricao,
-    _rotulo: (r.descricao || r.tipo) + ' · ' + (r.bitola === '—' ? 'sem bitola' : r.bitola + ' mm'),
-    c: [r.categoria, r.familia, r.tipo, r.bitola].concat(comDesc ? [r.descricao] : [], [r.n])
+    _els: r.ids, _chave: 'pc:' + r.objType + ':' + r.bitola + ':' + r.descricao + ':' + (r.angulo == null ? '' : r.angulo),
+    _rotulo: (r.descricao || r.tipo) + (r.angulo != null ? ' · ' + fmtAng(r.angulo) : '') + ' · ' + (r.bitola === '—' ? 'sem bitola' : r.bitola + ' mm'),
+    c: [r.categoria, r.familia, r.tipo, r.bitola].concat(comAng ? [r.angulo == null ? '' : fmtAng(r.angulo)] : [], comDesc ? [r.descricao] : [], [r.n])
   }));
-  linhas.push({ _tot: 1, c: ['Total', '', '', ''].concat(comDesc ? [''] : [], [Q.pecas.reduce((s, r) => s + r.n, 0)]) });
+  linhas.push({ _tot: 1, c: ['Total', '', '', ''].concat(comAng ? [''] : [], comDesc ? [''] : [], [Q.pecas.reduce((s, r) => s + r.n, 0)]) });
   p.appendChild(tabela([{ t: 'Categoria' }, { t: 'Família' }, { t: 'Tipo' }, { t: 'Bitola (mm)' }]
-    .concat(comDesc ? [{ t: 'Descrição' }] : [], [{ t: 'Quantidade', n: 1 }]), linhas));
+    .concat(comAng ? [{ t: 'Ângulo' }] : [], comDesc ? [{ t: 'Descrição' }] : [], [{ t: 'Quantidade', n: 1 }]), linhas));
 }
 
 function renderPecasSistema(Q) {
@@ -4491,7 +4521,8 @@ function renderPecasSistema(Q) {
       'Cada rede fecha com o seu subtotal. Clique numa linha para destacar as peças no 3D; Shift+clique soma à seleção.' }));
 
   const comDesc = Q.pecasPorSistema.some(r => r.descricao);
-  const extra = comDesc ? [''] : [];
+  const comAng = Q.pecasPorSistema.some(r => r.angulo != null);
+  const extra = (comAng ? [''] : []).concat(comDesc ? [''] : []);
   const linhas = [];
   let sistemaAtual = null, subtotal = 0;
   const fechaBloco = () => {
@@ -4502,9 +4533,9 @@ function renderPecasSistema(Q) {
     if (r.sistema !== sistemaAtual) { fechaBloco(); sistemaAtual = r.sistema; subtotal = 0; }
     subtotal += r.n;
     linhas.push({
-      _els: r.ids, _chave: 'ps:' + r.sistema + ':' + r.objType + ':' + r.bitola + ':' + r.descricao,
-      _rotulo: (r.descricao || r.tipo) + ' · ' + (r.bitola === '—' ? 'sem bitola' : r.bitola + ' mm') + ' · ' + r.sistema,
-      c: [r.sistema, r.categoria, r.tipo, r.bitola].concat(comDesc ? [r.descricao] : [], [r.n])
+      _els: r.ids, _chave: 'ps:' + r.sistema + ':' + r.objType + ':' + r.bitola + ':' + r.descricao + ':' + (r.angulo == null ? '' : r.angulo),
+      _rotulo: (r.descricao || r.tipo) + (r.angulo != null ? ' · ' + fmtAng(r.angulo) : '') + ' · ' + (r.bitola === '—' ? 'sem bitola' : r.bitola + ' mm') + ' · ' + r.sistema,
+      c: [r.sistema, r.categoria, r.tipo, r.bitola].concat(comAng ? [r.angulo == null ? '' : fmtAng(r.angulo)] : [], comDesc ? [r.descricao] : [], [r.n])
     });
   }
   fechaBloco();
@@ -4512,7 +4543,7 @@ function renderPecasSistema(Q) {
   linhas.push({ _tot: 1, c: ['Total geral', '', '', ''].concat(extra, [total]) });
 
   p.appendChild(tabela([{ t: 'Sistema' }, { t: 'Categoria' }, { t: 'Tipo' }, { t: 'Bitola (mm)' }]
-    .concat(comDesc ? [{ t: 'Descrição' }] : [], [{ t: 'Quantidade', n: 1 }]), linhas));
+    .concat(comAng ? [{ t: 'Ângulo' }] : [], comDesc ? [{ t: 'Descrição' }] : [], [{ t: 'Quantidade', n: 1 }]), linhas));
 }
 
 function renderElementos() {
@@ -4543,7 +4574,8 @@ function renderCorpoElementos() {
     if (!q) return true;
     return (e.objType + ' ' + (e.nomeEd || '') + ' ' + e.sistemaClasse + ' ' + e.categoria + ' ' + e.tag +
       ' DN' + e.dn + ' ' + e.dn + ' ' + e.pavimento + ' ' + e.material + ' ' + e.fabricante + ' ' +
-      (e.marca || '') + ' ' + (e.comentarios || '') + ' ' + (e.nomeSistema || '') + ' ' + (e.descricao || ''))
+      (e.marca || '') + ' ' + (e.comentarios || '') + ' ' + (e.nomeSistema || '') + ' ' + (e.descricao || '') +
+      ' ' + (e.angulo != null ? fmtAng(e.angulo) : ''))
       .toLowerCase().includes(q);
   });
   const corte = els.slice(0, 600);
@@ -5116,16 +5148,19 @@ function exportarQuantitativoXlsx() {
   const N = els.length + 1;                       // última linha da aba Elementos
   const R = (c) => 'Elementos!$' + c + '$2:$' + c + '$' + N;
   const T = (v, s) => ({ v, s: s || XS.txt });
+  const estAng = (a) => (a != null && !Number.isInteger(a)) ? XS.n2 : XS.int;   // 52,2 mantém a casa
 
   // ---- Elementos: a base das fórmulas ----
   const colsEl = ['Nº', 'GUID', 'Categoria', 'Família', 'Tipo', 'Família:Tipo', 'Sistema', 'DN (mm)', 'Bitola (mm)', 'Comprimento (m)',
-    'Descrição do material', 'Nome editado', 'Marca', 'Pavimento', 'Material', 'Origem do DN', 'ID no Revit'];
+    'Descrição do material', 'Nome editado', 'Marca', 'Pavimento', 'Material', 'Origem do DN', 'ID no Revit',
+    'Ângulo (°)'];      // no fim, de propósito: as fórmulas citam as colunas por letra (F, G, H, I, J, K)
   const lEl = [colsEl.map(t => T(t, XS.cab))];
   for (const e of els)
     lEl.push([T(e.i + 1, XS.int), T(e.guid), T(e.categoria), T(e.familia), T(e.tipo), T(e.objType), T(e.sistemaClasse),
       T(e.dn || null, XS.int), T(bitolaEl(e)), T(ehLinear(e) && e.comprimento ? e.comprimento : null, XS.n3), T(e.descricao || null),
       T(e.nomeEd || null), T(e.marca || null), T(e.pavimento || null), T(e.material || null),
-      T(e.dnFonte === 'manual' ? 'editado' : (e.dnFonte || null)), T(e.tag || null)]);
+      T(e.dnFonte === 'manual' ? 'editado' : (e.dnFonte || null)), T(e.tag || null),
+      T(e.angulo == null ? null : e.angulo, estAng(e.angulo))]);
 
   // ---- Resumo ----
   const nEd = els.filter(e => e.editado).length;
@@ -5179,17 +5214,20 @@ function exportarQuantitativoXlsx() {
   // a célula vazia de "Descrição" precisa casar com a vazia de Elementos
   const pecas = (linhas, comSis) => {
     const o = comSis ? 1 : 0, L = (k) => colLetra(k + o);
-    const cab = (comSis ? ['Sistema'] : []).concat(['Categoria', 'Família', 'Tipo', 'Bitola (mm)', 'Descrição do material', 'Quantidade (un)']);
+    const cab = (comSis ? ['Sistema'] : []).concat(['Categoria', 'Família', 'Tipo', 'Bitola (mm)', 'Ângulo (°)', 'Descrição do material', 'Quantidade (un)']);
     const out = [cab.map(t => T(t, XS.cab))];
     for (const x of linhas) {
       const r = out.length + 1;
-      let f = '(' + R('F') + '=' + fStr(x.objType) + ')*(' + R('I') + '=' + L(3) + r + ')*(' + R('K') + '=' + L(4) + r + ')';
+      // F = Família:Tipo, I = bitola, R = ângulo, K = descrição (R fica no fim de Elementos)
+      let f = '(' + R('F') + '=' + fStr(x.objType) + ')*(' + R('I') + '=' + L(3) + r + ')*(' + R('R') + '=' + L(4) + r +
+        ')*(' + R('K') + '=' + L(5) + r + ')';
       if (comSis) f += '*(' + R('G') + '=A' + r + ')';
-      out.push((comSis ? [T(x.sistema)] : []).concat([T(x.categoria), T(x.familia), T(x.tipo), T(x.bitola), T(x.descricao || null),
+      out.push((comSis ? [T(x.sistema)] : []).concat([T(x.categoria), T(x.familia), T(x.tipo), T(x.bitola),
+        T(x.angulo == null ? null : x.angulo, estAng(x.angulo)), T(x.descricao || null),
         { v: x.n, s: XS.int, f: 'SUMPRODUCT(' + f + ')' }]));
     }
-    const fim = out.length, q = L(5);
-    out.push(Array.from({ length: 5 + o }, (_, k) => T(k ? '' : 'Total', XS.totTxt))
+    const fim = out.length, q = L(6);
+    out.push(Array.from({ length: 6 + o }, (_, k) => T(k ? '' : 'Total', XS.totTxt))
       .concat([{ v: linhas.reduce((s, x) => s + x.n, 0), s: XS.totInt, f: 'SUM(' + q + '2:' + q + fim + ')' }]));
     return out;
   };
@@ -5197,9 +5235,9 @@ function exportarQuantitativoXlsx() {
   const blob = montarXlsx([
     { nome: 'Resumo', xml: planilhaXml(lRes, [26, 18, 14], false) },
     { nome: 'Tubos por sistema', xml: planilhaXml(lSis, [32, 24, 10, 16, 10], true) },
-    { nome: 'Peças', xml: planilhaXml(pecas(Q.pecas, false), [20, 38, 28, 12, 62, 14], true) },
-    { nome: 'Peças por sistema', xml: planilhaXml(pecas(Q.pecasPorSistema, true), [30, 20, 38, 28, 12, 62, 14], true) },
-    { nome: 'Elementos', xml: planilhaXml(lEl, [6, 24, 20, 34, 28, 48, 30, 9, 11, 14, 60, 24, 9, 18, 28, 12, 12], true) }
+    { nome: 'Peças', xml: planilhaXml(pecas(Q.pecas, false), [20, 38, 28, 12, 11, 62, 14], true) },
+    { nome: 'Peças por sistema', xml: planilhaXml(pecas(Q.pecasPorSistema, true), [30, 20, 38, 28, 12, 11, 62, 14], true) },
+    { nome: 'Elementos', xml: planilhaXml(lEl, [6, 24, 20, 34, 28, 48, 30, 9, 11, 14, 60, 24, 9, 18, 28, 12, 12, 10], true) }
   ]);
   const base = (nome || 'modelo').replace(/\.ifc$/i, '').replace(/[^\w\-]+/g, '_');
   baixarArquivo('Quantitativo-' + base + '.xlsx', blob);
