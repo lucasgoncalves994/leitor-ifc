@@ -3777,21 +3777,76 @@ const salvarConjuntos = () => { try { localStorage.setItem(CONJ_KEY, JSON.string
    (z 57,4 a 60,9 m) — é exatamente o recorte usado para levantar o quantitativo das
    conexões. Entra uma vez por navegador, marcado pela versão. */
 const CONJ_SEED_KEY = 'leitor-ifc-conj-semeados' + SUF_MODELO;
-const CONJ_SEED_VERSAO = 'hidro-vrp-1pol5-2026-11-27';
+const CONJ_SEED_VERSAO = 'hidro-vrp-9-14-auto-2026-12-02';
 const CONJ_SEED = MODELO.chave !== 'hidro' ? [] : [{
-  id: 'vrp-1pol5',
-  nome: 'VRP 1.1/2" — estação do 14º pav. (prancha 35)',
-  data: '2026-11-27',
+  /* Sugestões automáticas, montadas a partir da seleção que o projetista fez à mão na
+     VRP do 3º pavimento (101 peças: as duas VRPs, os registros, os filtros Y, os
+     manômetros, a eliminadora de ar, e os tubos e conexões de água fria E de água quente
+     ao redor). Cada peça da VRP 3 foi procurada na outra estação pela família, pelo
+     diâmetro e pela posição relativa às VRPs. */
+  id: 'vrp-9-auto',
+  nome: 'VRP 9º pav. — sugestão automática (98 peças)',
+  data: '2026-12-02',
   guids: [
-    '1CXIFTsYn5hRrxP4fSPkCC', '0e3pVZrU12OwkfEV4yvemK', '1CXIFTsYn5hRrxP4fSPkC0',
-    '0e3pVZrU12OwkfEV4yvemS', '1CXIFTsYn5hRrxP4fSPkCw', '0e3pVZrU12OwkfEV4yvem6',
-    '0e3pVZrU12OwkfEV4yveou', '0e3pVZrU12OwkfEV4yveo7', '1CXIFTsYn5hRrxP4fSPkAK',
-    '1CXIFTsYn5hRrxP4fSPkEG', '1CXIFTsYn5hRrxP4fSPkC6', '0e3pVZrU12OwkfEV4yvemU',
+    '1CXIFTsYn5hRrxP4fSPk4_', '1CXIFTsYn5hRrxP4fSPk4y', '1CXIFTsYn5hRrxP4fSPk4o',
+    '1CXIFTsYn5hRrxP4fSPk4e', '1CXIFTsYn5hRrxP4fSPk4d', '1CXIFTsYn5hRrxP4fSPk4b',
+    '1CXIFTsYn5hRrxP4fSPk4Z', '1CXIFTsYn5hRrxP4fSPk7V', '1CXIFTsYn5hRrxP4fSPk7R',
+    '1CXIFTsYn5hRrxP4fSPk9i', '1CXIFTsYn5hRrxP4fSPk7Q', '1CXIFTsYn5hRrxP4fSPk7G',
+    '1CXIFTsYn5hRrxP4fSPk7C', '1CXIFTsYn5hRrxP4fSPk78', '1CXIFTsYn5hRrxP4fSPk76',
+    '1CXIFTsYn5hRrxP4fSPk74', '1CXIFTsYn5hRrxP4fSPk72', '1CXIFTsYn5hRrxP4fSPk70',
+    '1CXIFTsYn5hRrxP4fSPk7_', '1CXIFTsYn5hRrxP4fSPk7q', '1CXIFTsYn5hRrxP4fSPk7p',
+    '1CXIFTsYn5hRrxP4fSPk7l', '1CXIFTsYn5hRrxP4fSPk7h', '1CXIFTsYn5hRrxP4fSPk7g',
+    '1CXIFTsYn5hRrxP4fSPk7c', '1CXIFTsYn5hRrxP4fSPk7Y', '1CXIFTsYn5hRrxP4fSPk7W',
+    '1CXIFTsYn5hRrxP4fSPk6U', '1CXIFTsYn5hRrxP4fSPk6S', '1CXIFTsYn5hRrxP4fSPk6Q',
+    '1CXIFTsYn5hRrxP4fSPk6O', '1CXIFTsYn5hRrxP4fSPk6E', '1CXIFTsYn5hRrxP4fSPk6C',
+    '1CXIFTsYn5hRrxP4fSPk66', '1CXIFTsYn5hRrxP4fSPk64', '1CXIFTsYn5hRrxP4fSPk6_',
+    '1CXIFTsYn5hRrxP4fSPk6w', '1CXIFTsYn5hRrxP4fSPk6s', '1CXIFTsYn5hRrxP4fSPk6q',
+    '1CXIFTsYn5hRrxP4fSPk6m', '1CXIFTsYn5hRrxP4fSPk6k', '1CXIFTsYn5hRrxP4fSPk6e',
+    '1CXIFTsYn5hRrxP4fSPk6a', '1CXIFTsYn5hRrxP4fSPk6Y', '1CXIFTsYn5hRrxP4fSPk9U',
+    '1CXIFTsYn5hRrxP4fSPk9S', '1CXIFTsYn5hRrxP4fSPk9R', '1CXIFTsYn5hRrxP4fSPk9N',
+    '1CXIFTsYn5hRrxP4fSPk9L', '1CXIFTsYn5hRrxP4fSPk9F', '1CXIFTsYn5hRrxP4fSPk9B',
+    '1CXIFTsYn5hRrxP4fSPk99', '1CXIFTsYn5hRrxP4fSPk95', '1CXIFTsYn5hRrxP4fSPk9W',
+    '1CXIFTsYn5hRrxP4fSPk7I', '1CXIFTsYn5hRrxP4fSPk8O', '1CXIFTsYn5hRrxP4fSPk8M',
+    '1CXIFTsYn5hRrxP4fSPk8G', '1CXIFTsYn5hRrxP4fSPk8E', '1CXIFTsYn5hRrxP4fSPk88',
+    '1CXIFTsYn5hRrxP4fSPk84', '1CXIFTsYn5hRrxP4fSPk80', '1CXIFTsYn5hRrxP4fSPk8t',
+    '0O39bLDgL67vG9DF229s$t', '0O39bLDgL67vG9DF229s_U', '1CXIFTsYn5hRrxP4fSPk8u',
+    '1CXIFTsYn5hRrxP4fSPk4x', '2F36_Msiz1ZRbqckYsATIj', '2F36_Msiz1ZRbqckYsATIf',
+    '2F36_Msiz1ZRbqckYsATIc', '2F36_Msiz1ZRbqckYsATIa', '2F36_Msiz1ZRbqckYsATIY',
+    '2F36_Msiz1ZRbqckYsATJS', '2F36_Msiz1ZRbqckYsATJB', '2WSkCMW3j0UQfvbZQp9MY7',
+    '1CXIFTsYn5hRrxP4fSPkBB', '2WSkCMW3j0UQfvbZQp9MY9', '1CXIFTsYn5hRrxP4fSPk44',
+    '1CXIFTsYn5hRrxP4fSPk42', '1CXIFTsYn5hRrxP4fSPk40', '1CXIFTsYn5hRrxP4fSPk9c',
+    '2M1rTB4Mf1u95V5bBPC2tp', '2M1rTB4Mf1u95V5bBPC2tr', '1XlhBZkGrBGORdszZDErDp',
+    '1CXIFTsYn5hRrxP4fSPk4A', '1CXIFTsYn5hRrxP4fSPk9o', '1CXIFTsYn5hRrxP4fSPk9q',
+    '1CXIFTsYn5hRrxP4fSPkww', '1CXIFTsYn5hRrxP4fSPkz5', '1CXIFTsYn5hRrxP4fSPk48',
+    '1XlhBZkGrBGORdszZDErFv', '1XlhBZkGrBGORdszZDErD_', '1CXIFTsYn5hRrxP4fSPkzS',
+    '1CXIFTsYn5hRrxP4fSPk9$', '2F36_Msiz1ZRbqckYsATJI', '2F36_Msiz1ZRbqckYsATJO',
+    '2F36_Msiz1ZRbqckYsATJM', '2F36_Msiz1ZRbqckYsATJJ'
+  ]
+}, {
+  /* O 14º NÃO é réplica do 3º: a VRP é de 1.1/2" e a estação só tem água fria (a prancha 35
+     desenha ø60 e ø50, sem a linha ø73 do Aquatherm). Então o molde entrou só com a parte
+     fria, e as peças únicas (VRP, registros, filtro Y, manômetros, eliminadora) casaram
+     pela família, porque o tamanho muda (filtro 2.1/2" -> 1.1/2"). Somado ao que a busca
+     por ligações já achava (as 26 peças do conjunto anterior, que ficou de fora). */
+  id: 'vrp-14-auto',
+  nome: 'VRP 14º pav. — sugestão automática (45 peças, só água fria)',
+  data: '2026-12-02',
+  guids: [
+    '1CXIFTsYn5hRrxP4fSPkAM', '1CXIFTsYn5hRrxP4fSPkAK', '1CXIFTsYn5hRrxP4fSPkAJ',
+    '0e3pVZrU12OwkfEV4yveo7', '1CXIFTsYn5hRrxP4fSPkEF', '1CXIFTsYn5hRrxP4fSPkEG',
+    '1CXIFTsYn5hRrxP4fSPkEN', '1CXIFTsYn5hRrxP4fSPkEJ', '1CXIFTsYn5hRrxP4fSPkEI',
+    '1CXIFTsYn5hRrxP4fSPkE6', '1CXIFTsYn5hRrxP4fSPkE4', '1CXIFTsYn5hRrxP4fSPkE_',
+    '2F36_Msiz1ZRbqckYsATyt', '1CXIFTsYn5hRrxP4fSPkEw', '1CXIFTsYn5hRrxP4fSPkEZ',
+    '2WSkCMW3j0UQfvbZQp9MhS', '2WSkCMW3j0UQfvbZQp9MaO', '2WSkCMW3j0UQfvbZQp9Ma2',
+    '2WSkCMW3j0UQfvbZQp9MaS', '2WSkCMW3j0UQfvbZQp9Mbl', '1CXIFTsYn5hRrxP4fSPkFN',
+    '1CXIFTsYn5hRrxP4fSPkAA', '1CXIFTsYn5hRrxP4fSPkCC', '1CXIFTsYn5hRrxP4fSPkC8',
+    '1CXIFTsYn5hRrxP4fSPkC6', '1CXIFTsYn5hRrxP4fSPkC0', '1CXIFTsYn5hRrxP4fSPkCw',
+    '0e3pVZrU12OwkfEV4yvemG', '0e3pVZrU12OwkfEV4yvemK', '0e3pVZrU12OwkfEV4yvemO',
+    '0e3pVZrU12OwkfEV4yvemU', '0e3pVZrU12OwkfEV4yvemS', '0e3pVZrU12OwkfEV4yvem0',
+    '0e3pVZrU12OwkfEV4yvem6', '1CXIFTsYn5hRrxP4fSPkCy', '0e3pVZrU12OwkfEV4yveou',
     '0O39bLDgL67vG9DF229soJ', '0e3pVZrU12OwkfEV4yvemA', '1CXIFTsYn5hRrxP4fSPkCE',
-    '0e3pVZrU12OwkfEV4yvemL', '1CXIFTsYn5hRrxP4fSPkAA', '0e3pVZrU12OwkfEV4yvemG',
-    '1CXIFTsYn5hRrxP4fSPkC8', '0e3pVZrU12OwkfEV4yvemO', '1CXIFTsYn5hRrxP4fSPkCy',
-    '0e3pVZrU12OwkfEV4yvem0', '1CXIFTsYn5hRrxP4fSPkAM', '1CXIFTsYn5hRrxP4fSPkAJ',
-    '1CXIFTsYn5hRrxP4fSPkEI', '1CXIFTsYn5hRrxP4fSPkEF'
+    '0e3pVZrU12OwkfEV4yvemL', '2bk4ReMsT5hQ0REcEa1cN2', '0e3pVZrU12OwkfEV4yvemF',
+    '0e3pVZrU12OwkfEV4yvemM', '1CXIFTsYn5hRrxP4fSPkD3', '2bk4ReMsT5hQ0REcEa1c98'
   ]
 }];
 

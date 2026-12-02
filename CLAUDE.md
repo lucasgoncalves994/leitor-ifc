@@ -313,16 +313,43 @@ igual às tabelas de peças.
 - Excluir pede **dois cliques** ("excluir" → "confirmar?") em vez de `confirm()`, que não
   funciona em iframe sem `allow-modals` — o caso da página publicada do Claude. Um
   clique em qualquer outro lugar cancela.
-- **Conjunto de partida (`CONJ_SEED`), só no `hidro`:** "VRP 1.1/2" — estação do 14º pav.
-  (prancha 35)", 26 peças (12 conexões, 4 registros/controle, 10 tubos). Os GUIDs saíram
-  de caminhar o grafo de portas a partir das duas VRPs MITECH, limitado à cota da estação
-  (z 57,4 a 60,9 m) — é o recorte usado para levantar o quantitativo das conexões. Entra
-  uma vez por navegador (`leitor-ifc-conj-semeados` + `CONJ_SEED_VERSAO`), como os
-  apontamentos. Para uma nova rodada, trocar a lista e a versão.
-- O que esse conjunto **não** inclui, porque o grafo de portas não alcança: os 2 filtros
-  Y, os 2 manômetros e a eliminadora de ar da estação. VRP e filtro Y têm 2 portas e só 1
-  ligada; os manômetros não têm nenhuma. A estação está **aberta** no modelo de
-  27/11/2026, e o nipel duplo bronze 1.1/2" da prancha não foi modelado.
+- **Conjuntos de partida (`CONJ_SEED`), só no `hidro`** (02/12/2026): **"VRP 9º pav. —
+  sugestão automática"** (98 peças) e **"VRP 14º pav. — sugestão automática"** (45 peças,
+  só água fria). Entram uma vez por navegador (`leitor-ifc-conj-semeados` +
+  `CONJ_SEED_VERSAO`), como os apontamentos; para uma nova rodada, trocar lista e versão.
+  O conjunto anterior (`vrp-1pol5`, 26 peças do 14º, por ligações) saiu da semente, porque
+  o novo do 14º o contém; quem já o tem salvo continua com ele até excluir.
+
+### Como as estações de VRP foram selecionadas (02/12/2026)
+
+O projetista selecionou **à mão** a VRP do 3º pavimento (z ≈ 22) e deu a ela o sistema
+"VRP - 03": **101 peças** — as 2 VRPs, 4 registros de gaveta, 2 filtros Y, 2 manômetros,
+1 eliminadora de ar, os registros de esfera DN13 e os tubos e conexões de água fria
+(Tubo Marrom DN60) **e de água quente** (Aquatherm DN73/54/22). Parou onde começa a rede
+dos hidrômetros: só 9 das 195 ligações saem da seleção, e o que ficou de fora na mesma
+região são os tubos e tês DN50/DN32 da bateria de medidores. As outras duas estações
+(9º, z ≈ 40,5; 14º, z ≈ 58,8) foram encontradas **usando essa seleção como molde**: cada
+peça da VRP 3 é procurada na outra estação pela família (`famTipo`), pelo DN e pela
+posição relativa ao centro das duas VRPs, em três passadas (exato ±15 cm, folgado ±35 cm,
+sem exigir o DN).
+
+- **Regra por ligações não funciona.** Foi tentada primeiro (varredura de ~360 variações de
+  janela de cota, comprimento máximo de tubo e DN mínimo, a partir das VRPs): o melhor
+  resultado reproduz 72 das 101 peças (F1 0,82). Motivo: **21 das 101 não são alcançáveis
+  por ligações** — o lado da água quente está desconectado no grafo de portas do modelo de
+  27/11/2026 — e o projetista incluiu tubos de até 3,67 m. A seleção dele é espacial.
+- **9º pav.: réplica da VRP 3.** 98 de 101 achadas, **todas exatas**. As 3 que faltam (2
+  tubos e 1 joelho Aquatherm DN73) não existem na estação do 9º, nem num raio de 90 cm: a
+  água quente do 9º é traçada um pouco diferente.
+- **14º pav.: não é réplica.** Só 35 de 101 casavam, e o que faltava era **toda** a água
+  quente — bate com a prancha 35, em que o detalhe do 14º só desenha ø60 e ø50, sem a linha
+  ø73. Por isso o molde entrou só com a parte fria (52 peças). As peças únicas (VRP,
+  registros, filtro Y, manômetros, eliminadora) casam pela **família**, não pelo nome com o
+  tamanho, porque o tamanho muda (filtro 2.1/2" → 1.1/2"). Soma-se a isso o que a busca por
+  ligações já achava. Resultado: as mesmas 11 peças únicas da VRP 3.
+- **Limite honesto:** só há **uma** estação rotulada à mão, então não existe verdade de
+  referência para medir o 9º e o 14º; a conferência é visual (renderização lado a lado: a
+  silhueta do 9º é igual à do 3º) e por composição. O 14º é o menos certo dos dois.
 
 ## Levar edições, conjuntos e apontamentos para outro computador
 
