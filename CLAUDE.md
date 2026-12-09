@@ -264,10 +264,8 @@ dizer 90, por isso o valor é arredondado a 1 casa; o que sobra de fora de 45/90
   `Joelho 90° - Agua Fria_Soldavel - MEP - Tigre`; se o nome não tem o trecho, o ângulo vai
   no fim. Só para joelho/curva/cotovelo (`EH_JOELHO`): num tê o 90° é a derivação e seria
   ruído. O painel da peça ganhou a linha **Ângulo**, e a busca da aba Elementos acha `45°`.
-- **Excel.** Coluna **R** (`Ângulo (°)`) no **fim** da aba Elementos, de propósito: as
-  fórmulas citam as colunas por letra (F, G, H, I, J, K) e inserir no meio deslocaria tudo.
-  Nas abas de peças o ângulo fica entre Bitola e Descrição e entra na fórmula de contagem
-  (`R = ângulo`). A célula vazia casa com a vazia, como já era com a descrição.
+- **Excel.** Ver a seção "Exportar o quantitativo em Excel": o ângulo está nas colunas J (número)
+  e K (texto `90º`) de Elementos e entra na chave dos resumos (só joelho/curva).
 - Conferido no hidro: 1.553 joelhos "45_90" = 1.348 de 90° + 203 de 45° + 2 de 45,2°;
   4.598 peças antes e depois; e **346 valores do Excel batem com o recálculo do
   LibreOffice (0 divergências)**.
@@ -470,15 +468,31 @@ Botão "Exportar Excel" na barra das abas (`#xlsxBtn`, `exportarQuantitativoXlsx
 em `zipArmazenado` (arquivos só armazenados, sem compressão, o que pede apenas o CRC-32) e
 `montarXlsx`/`planilhaXml` (texto em `inlineStr`, sem `sharedStrings`; estilos Arial em
 `XLSX_ESTILOS`, índices em `XS`).
-- Abas: Resumo (metros por DN, peças por categoria), Tubos por sistema, Peças, Peças por
-  sistema e Elementos (uma linha por peça). Mesmas regras de `quantitativos()`.
+
+**Formato novo (09/12/2026), desenhado pelo projetista** numa planilha de amostra (abas
+`RESUMO - POR ELEMENTO` e `RESUMO - POR SISTEMA` e as colunas H/I de Elementos). Antes eram
+cinco abas (Resumo, Tubos por sistema, Peças, Peças por sistema, Elementos); **as três do meio
+saíram** a pedido. Agora são quatro:
+- **Resumo**: metros por DN e peças por categoria (fórmulas sobre Elementos, como antes).
+- **Elementos**, uma linha por peça, colunas **A–K como na planilha dele**: A Família (nome
+  curto: tubo usa o *tipo*; conexão usa a família **sem o "MEP - fabricante" do fim**, `nomeCurto`),
+  B Tipo, C Família:Tipo, D Sistema, E DN, F Bitola, G Comprimento, **H chave com sistema**,
+  **I chave sem sistema**, J Ângulo, K Ângulo em texto (`90º`). Depois: Nº, GUID, Categoria,
+  Descrição, Nome editado, Marca, Pavimento, Material, Origem do DN, ID no Revit.
+- A chave é `[Família]: <nome> <ângulo>º - [Bitola]: : <bitola>` (a de H acrescenta
+  ` - [Sistema]: <sistema>`). O **`: :` duplicado vem da planilha dele e foi mantido de
+  propósito**, caso haja filtros dependendo do texto. O ângulo só entra em joelho/curva
+  (`EH_JOELHO`); num tê seria ruído. H, I e K são fórmulas com o valor já gravado.
+- **RESUMO - POR ELEMENTO** (chave de I) e **RESUMO - POR SISTEMA** (chave de H): uma linha por
+  chave em ordem alfabética, com Contagem e Comprimento (m) (vazio quando não é tubo) e total.
+  Contagem e comprimento são `SUMPRODUCT` por igualdade exata (não `COUNTIF`, por causa de
+  `*`/`?`). **A lista de chaves é fixa na exportação**: a planilha dele usava
+  `SORT(UNIQUE())`, que só existe no Excel 365; se editar uma linha de Elementos, a chave nova
+  não ganha linha sozinha.
+- Conferido: as 11.096 células preenchidas batem com o recálculo do LibreOffice; a única
+  diferença é a vírgula decimal do ângulo 59,9 (texto de `J&"º"` depende do idioma do Excel).
 - Leva **só o que está visível** no visor e já com as edições manuais; o Resumo diz quantos
   elementos entraram e quantos estavam editados.
-- As abas de resumo são fórmulas sobre a aba Elementos, gravadas **com o valor já calculado**
-  (abre certo também fora do Excel) e `fullCalcOnLoad`. As peças contam com `SUMPRODUCT` por
-  igualdade exata, não `COUNTIFS` (descrição com `*`/`?` viraria curinga e a descrição vazia
-  não casava). Conferido: os 171 valores gravados batem com o recálculo do LibreOffice, com e
-  sem sistemas ocultos.
 - Nome do arquivo: `S.nomeArquivo` (o `origem` do `modelo.json`, embutido também no arquivo
   único como `__MODELO_ORIGEM__`, ou o nome do .ifc aberto). O `FILE_NAME` interno do R02 é
   "070.ifc", por isso não serve.

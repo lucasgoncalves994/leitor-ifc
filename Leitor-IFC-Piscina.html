@@ -5217,16 +5217,34 @@ function exportarQuantitativoXlsx() {
   const estAng = (a) => (a != null && !Number.isInteger(a)) ? XS.n2 : XS.int;   // 52,2 mantém a casa
 
   // ---- Elementos: a base das fórmulas ----
-  const colsEl = ['Nº', 'GUID', 'Categoria', 'Família', 'Tipo', 'Família:Tipo', 'Sistema', 'DN (mm)', 'Bitola (mm)', 'Comprimento (m)',
-    'Descrição do material', 'Nome editado', 'Marca', 'Pavimento', 'Material', 'Origem do DN', 'ID no Revit',
-    'Ângulo (°)'];      // no fim, de propósito: as fórmulas citam as colunas por letra (F, G, H, I, J, K)
+  // Layout pedido pelo projetista (12/2026): A-K como na planilha dele; o resto vai depois.
+  // A = nome curto (tubo: o tipo; conexão: a família sem o "MEP - fabricante" do fim)
+  const nomeCurto = (e) => {
+    const f = (e.familia || '').trim(), t = (e.tipo || '').trim();
+    const base = (f && !GENERICO.test(f)) ? f : (t && !GENERICO.test(t) ? t : (famTipo(e) || e.categoria || ''));
+    return base.replace(/[\s-]*\bMEP\b\s*-.*$/i, '').replace(/[\s-]+$/, '').trim();
+  };
+  // só joelho/curva: num tê o 90° é a derivação e viraria ruído na chave (como em rotuloPeca)
+  const angTxt = (e) => (e.angulo == null || !EH_JOELHO.test(nomeCurto(e))) ? '' : String(e.angulo).replace('.', ',') + 'º';
+  const chaveSem = (e) => '[Família]: ' + nomeCurto(e) + (angTxt(e) ? ' ' + angTxt(e) : '') + ' - [Bitola]: : ' + bitolaEl(e);
+  const chaveCom = (e) => chaveSem(e) + ' - [Sistema]: ' + e.sistemaClasse;
+  const colsEl = ['Família', 'Tipo', 'Família:Tipo', 'Sistema', 'DN (mm)', 'Bitola (mm)', 'Comprimento (m)',
+    'Chave (com sistema)', 'Chave (sem sistema)', 'Ângulo (°)', 'Ângulo (texto)',
+    'Nº', 'GUID', 'Categoria', 'Descrição do material', 'Nome editado', 'Marca', 'Pavimento', 'Material', 'Origem do DN', 'ID no Revit'];
   const lEl = [colsEl.map(t => T(t, XS.cab))];
-  for (const e of els)
-    lEl.push([T(e.i + 1, XS.int), T(e.guid), T(e.categoria), T(e.familia), T(e.tipo), T(e.objType), T(e.sistemaClasse),
-      T(e.dn || null, XS.int), T(bitolaEl(e)), T(ehLinear(e) && e.comprimento ? e.comprimento : null, XS.n3), T(e.descricao || null),
-      T(e.nomeEd || null), T(e.marca || null), T(e.pavimento || null), T(e.material || null),
-      T(e.dnFonte === 'manual' ? 'editado' : (e.dnFonte || null)), T(e.tag || null),
-      T(e.angulo == null ? null : e.angulo, estAng(e.angulo))]);
+  for (const e of els) {
+    const r = lEl.length + 1, ang = angTxt(e);
+    const fK = 'IF(K' + r + '="","",' + '" "&K' + r + ')';
+    const fSem = '"[Família]: "&A' + r + '&' + fK + '&" - [Bitola]: : "&F' + r;
+    lEl.push([T(nomeCurto(e)), T(e.tipo), T(e.objType), T(e.sistemaClasse),
+      T(e.dn || null, XS.int), T(bitolaEl(e)), T(ehLinear(e) && e.comprimento ? e.comprimento : null, XS.n3),
+      { v: chaveCom(e), s: XS.txt, f: fSem + '&" - [Sistema]: "&D' + r },
+      { v: chaveSem(e), s: XS.txt, f: fSem },
+      T(e.angulo == null ? null : e.angulo, estAng(e.angulo)),
+      ang ? { v: ang, s: XS.txt, f: 'J' + r + '&"º"' } : null,
+      T(e.i + 1, XS.int), T(e.guid), T(e.categoria), T(e.descricao || null), T(e.nomeEd || null), T(e.marca || null),
+      T(e.pavimento || null), T(e.material || null), T(e.dnFonte === 'manual' ? 'editado' : (e.dnFonte || null)), T(e.tag || null)]);
+  }
 
   // ---- Resumo ----
   const nEd = els.filter(e => e.editado).length;
@@ -5236,17 +5254,17 @@ function exportarQuantitativoXlsx() {
     [{ v: 'Elementos', s: XS.rotulo }, els.length === M.elements.length ? 'todos (' + els.length + ')'
       : els.length + ' de ' + M.elements.length + ' (só o que estava visível no visor)'],
     [{ v: 'Edições manuais', s: XS.rotulo }, nEd ? nEd + ' peça(s) com nome, sistema ou diâmetro editado no leitor (já aplicadas)' : 'nenhuma'],
-    [{ v: 'Observação', s: XS.rotulo }, 'Comprimentos medidos na geometria do IFC, sem perdas. As abas de resumo são fórmulas sobre a aba Elementos.'],
+    [{ v: 'Observação', s: XS.rotulo }, 'Comprimentos medidos na geometria do IFC, sem perdas. As abas de resumo são fórmulas sobre a aba Elementos (a lista de chaves é fixa na exportação).'],
     null, [{ v: 'Tubos – metros por diâmetro', s: XS.rotulo }],
     [T('DN (mm)', XS.cab), T('Comprimento (m)', XS.cab), T('Trechos', XS.cab)]];
   const tubos = (cond) => els.filter(e => ehLinear(e) && cond(e));
   let r0 = lRes.length + 1;
   for (const x of Q.porDN) {
     const r = lRes.length + 1, t = tubos(e => (e.dn || 0) === x.dn);
-    const crit = '(' + R('H') + '=A' + r + ')';
+    const crit = '(' + R('E') + '=A' + r + ')';
     lRes.push([T(x.dn || '—', XS.int),
-      { v: x.m, s: XS.n2, f: 'SUMPRODUCT(ISNUMBER(' + R('J') + ')*' + crit + ',' + R('J') + ')' },
-      { v: t.length, s: XS.int, f: 'SUMPRODUCT(ISNUMBER(' + R('J') + ')*' + crit + ')' }]);
+      { v: x.m, s: XS.n2, f: 'SUMPRODUCT(ISNUMBER(' + R('G') + ')*' + crit + ',' + R('G') + ')' },
+      { v: t.length, s: XS.int, f: 'SUMPRODUCT(ISNUMBER(' + R('G') + ')*' + crit + ')' }]);
   }
   let rt = lRes.length + 1;
   lRes.push([T('Total', XS.totTxt), { v: Q.totalM, s: XS.totN2, f: 'SUM(B' + r0 + ':B' + (rt - 1) + ')' },
@@ -5256,54 +5274,40 @@ function exportarQuantitativoXlsx() {
   r0 = lRes.length + 1;
   for (const c of cats) {
     const r = lRes.length + 1;
-    lRes.push([T(c), { v: els.filter(e => e.categoria === c).length, s: XS.int, f: 'COUNTIF(' + R('C') + ',A' + r + ')' }]);
+    lRes.push([T(c), { v: els.filter(e => e.categoria === c).length, s: XS.int, f: 'COUNTIF(' + R('N') + ',A' + r + ')' }]);
   }
   rt = lRes.length + 1;
   lRes.push([T('Total', XS.totTxt), { v: els.filter(e => !ehLinear(e)).length, s: XS.totInt, f: 'SUM(B' + r0 + ':B' + (rt - 1) + ')' }]);
   const nUn = els.filter(e => e.sintetico).length;
   if (nUn) lRes.push(null, [{ v: 'Inclui ' + nUn + ' união(ões) desenhada(s) dentro de equipamentos, contadas como "Conexão".', s: XS.nota }]);
 
-  // ---- Tubos por sistema ----
-  const lSis = [['Sistema', 'Tipo de tubo', 'DN (mm)', 'Comprimento (m)', 'Trechos'].map(t => T(t, XS.cab))];
-  for (const x of Q.porSistemaDN) {
-    const r = lSis.length + 1, crit = '(' + R('G') + '=A' + r + ')*(' + R('H') + '=C' + r + ')';
-    lSis.push([T(x.sistema), T(x.tipo), T(x.dn || '—', XS.int),
-      { v: x.m, s: XS.n2, f: 'SUMPRODUCT(ISNUMBER(' + R('J') + ')*' + crit + ',' + R('J') + ')' },
-      { v: x.n, s: XS.int, f: 'SUMPRODUCT(ISNUMBER(' + R('J') + ')*' + crit + ')' }]);
-  }
-  let n = lSis.length;
-  lSis.push([T('Total', XS.totTxt), T('', XS.totTxt), T('', XS.totTxt),
-    { v: Q.totalM, s: XS.totN2, f: 'SUM(D2:D' + n + ')' }, { v: Q.porSistemaDN.reduce((s, x) => s + x.n, 0), s: XS.totInt, f: 'SUM(E2:E' + n + ')' }]);
-
-  // ---- Peças (e por sistema) ----
-  // conta por igualdade exata (SUMPRODUCT), não por COUNTIFS: descrições podem ter * ou ? e
-  // a célula vazia de "Descrição" precisa casar com a vazia de Elementos
-  const pecas = (linhas, comSis) => {
-    const o = comSis ? 1 : 0, L = (k) => colLetra(k + o);
-    const cab = (comSis ? ['Sistema'] : []).concat(['Categoria', 'Família', 'Tipo', 'Bitola (mm)', 'Ângulo (°)', 'Descrição do material', 'Quantidade (un)']);
-    const out = [cab.map(t => T(t, XS.cab))];
-    for (const x of linhas) {
-      const r = out.length + 1;
-      // F = Família:Tipo, I = bitola, R = ângulo, K = descrição (R fica no fim de Elementos)
-      let f = '(' + R('F') + '=' + fStr(x.objType) + ')*(' + R('I') + '=' + L(3) + r + ')*(' + R('R') + '=' + L(4) + r +
-        ')*(' + R('K') + '=' + L(5) + r + ')';
-      if (comSis) f += '*(' + R('G') + '=A' + r + ')';
-      out.push((comSis ? [T(x.sistema)] : []).concat([T(x.categoria), T(x.familia), T(x.tipo), T(x.bitola),
-        T(x.angulo == null ? null : x.angulo, estAng(x.angulo)), T(x.descricao || null),
-        { v: x.n, s: XS.int, f: 'SUMPRODUCT(' + f + ')' }]));
+  // ---- RESUMO - POR ELEMENTO e POR SISTEMA: uma linha por chave, em ordem alfabética ----
+  // (as chaves são fixas; Contagem e Comprimento são fórmulas sobre as colunas I e H de Elementos)
+  const resumoPor = (chave, col) => {
+    const mapa = new Map();
+    for (const e of els) {
+      const k = chave(e), x = mapa.get(k) || { n: 0, m: 0 };
+      x.n++; if (ehLinear(e) && e.comprimento) x.m += e.comprimento;
+      mapa.set(k, x);
     }
-    const fim = out.length, q = L(6);
-    out.push(Array.from({ length: 6 + o }, (_, k) => T(k ? '' : 'Total', XS.totTxt))
-      .concat([{ v: linhas.reduce((s, x) => s + x.n, 0), s: XS.totInt, f: 'SUM(' + q + '2:' + q + fim + ')' }]));
+    const out = [['Elemento', 'Contagem', 'Comprimento (m)'].map(t => T(t, XS.cab))];
+    for (const [k, x] of [...mapa].sort((p, q) => p[0].localeCompare(q[0], 'pt-BR'))) {
+      const r = out.length + 1, igual = '(' + R(col) + '=A' + r + ')';
+      const soma = 'SUMPRODUCT(' + igual + '*ISNUMBER(' + R('G') + '),' + R('G') + ')';
+      out.push([T(k), { v: x.n, s: XS.int, f: 'SUMPRODUCT(--' + igual + ')' },
+        { v: x.m > 0 ? x.m : '', s: XS.n2, f: 'IF(' + soma + '>0,' + soma + ',"")' }]);
+    }
+    const fim = out.length;
+    out.push([T('Total', XS.totTxt), { v: els.length, s: XS.totInt, f: 'SUM(B2:B' + fim + ')' },
+      { v: Q.totalM, s: XS.totN2, f: 'SUM(C2:C' + fim + ')' }]);
     return out;
   };
 
   const blob = montarXlsx([
     { nome: 'Resumo', xml: planilhaXml(lRes, [26, 18, 14], false) },
-    { nome: 'Tubos por sistema', xml: planilhaXml(lSis, [32, 24, 10, 16, 10], true) },
-    { nome: 'Peças', xml: planilhaXml(pecas(Q.pecas, false), [20, 38, 28, 12, 11, 62, 14], true) },
-    { nome: 'Peças por sistema', xml: planilhaXml(pecas(Q.pecasPorSistema, true), [30, 20, 38, 28, 12, 11, 62, 14], true) },
-    { nome: 'Elementos', xml: planilhaXml(lEl, [6, 24, 20, 34, 28, 48, 30, 9, 11, 14, 60, 24, 9, 18, 28, 12, 12, 10], true) }
+    { nome: 'RESUMO - POR ELEMENTO', xml: planilhaXml(resumoPor(chaveSem, 'I'), [110, 12, 16], true) },
+    { nome: 'RESUMO - POR SISTEMA', xml: planilhaXml(resumoPor(chaveCom, 'H'), [130, 12, 16], true) },
+    { nome: 'Elementos', xml: planilhaXml(lEl, [34, 28, 48, 24, 9, 11, 14, 90, 80, 10, 10, 6, 24, 20, 60, 24, 9, 18, 28, 12, 12], true) }
   ]);
   const base = (nome || 'modelo').replace(/\.ifc$/i, '').replace(/[^\w\-]+/g, '_');
   baixarArquivo('Quantitativo-' + base + '.xlsx', blob);
