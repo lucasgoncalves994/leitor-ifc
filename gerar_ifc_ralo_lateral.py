@@ -9,59 +9,62 @@ Parte do IFC embutido em `modelo.json` (que já é o R02 corrigido por
 
 O que havia: no ralo lateral, quatro drenos em dois tubos. O par de drenos #28/#29
 sai de um Tê de redução 75x50 com um toco de tubo e um Cap na ponta oposta. O outro
-par (#0/#1) sai de duas curvas de 90 graus DN60.
+par (#0/#1) saía de duas curvas de 90 graus DN60.
 
-O que este script faz, para cada uma das duas curvas:
+O que este script faz, para cada uma das duas curvas (09/12/2026, já com os
+apontamentos do projetista: "tubos 75 mm", "Tê 75x50", "bucha não precisa mais"):
 
-  * retira a curva e a bucha de redução 60x50 que vinha depois dela, com portas,
-    ligações e propriedades (o tê de redução 60x50 já faz essa redução);
-  * cria um Tê de redução DN60x50 no ponto onde estava a quina (o cruzamento dos
-    eixos dos dois tubos), com a derivação DN50 voltada para o ralo;
-  * cria, do outro lado do corpo do tê, um toco de tubo DN60 de 9,2 cm e um Cap DN60
-    (o mesmo padrão do par de referência);
-  * encurta o tubo DN60 e alonga o tubo DN50 vizinhos até encostarem no tê, como o
-    Revit faria ao trocar a conexão, e religa as portas.
+  * retira a curva, a bucha de redução 60x50 que vinha depois dela e a bucha 75x60 que
+    a correção de 23/11 pôs na boca do tê DN75 (as portas do tê ligam direto no tubo);
+  * cria um Tê de redução DN75x50 no ponto onde estava a quina (o cruzamento dos eixos
+    dos dois tubos), com a derivação DN50 voltada para o ralo;
+  * cria, do outro lado do corpo do tê, um toco de tubo DN75 de 9,2 cm e um Cap DN75
+    (exatamente o padrão do par de referência #28/#29);
+  * passa o tubo de fornecimento de DN60 para DN75 e alonga o tubo DN50 até encostar
+    no tê, como o Revit faria, e religa as portas.
 
-O tê DN75 que deriva para os dois ralos e as buchas 75x60 das bocas dele ficam como
-estão: o tubo que chega é DN75 e a passagem para DN60 continua sendo necessária.
+O tê DN75 que deriva para os dois ralos fica como está.
 
 As propriedades das peças novas são CLONADAS das peças de referência (tê 75x50, toco e
-cap do outro par) e só o que depende do diâmetro é trocado. A geometria é aproximada
-(cilindros), como a das buchas do outro script: serve para ver e para contar, não
-veio do projeto. As cotas do Revit (Cota A, Chanfro...) não são recalculadas.
+cap do outro par). A geometria é aproximada (cilindros), como a das buchas do outro
+script: serve para ver e para contar, não veio do projeto. As cotas do Revit (Cota A,
+Chanfro...) não são recalculadas. As peças novas mantêm os GUIDs da primeira versão
+(GUIDS), para os apontamentos que já estavam presos a elas continuarem valendo.
+
+FONTE: o IFC anterior à troca (o `modelo.json` de antes do commit 635effc). Para
+rodar de novo: `git show 37f172a:modelo.json > modelo-anterior.json` e
+`python gerar_ifc_ralo_lateral.py saida.ifc modelo-anterior.json`.
 """
 import base64, gzip, json, math, re, sys, uuid
 
-FONTE = 'modelo.json'
+FONTE = sys.argv[2] if len(sys.argv) > 2 else 'modelo.json'
 SAIDA = sys.argv[1] if len(sys.argv) > 1 else 'ARTST-CHI-PIS-EX-0001-MOD-PISCINA_COMPLETA-R02-corrigido.ifc'
 
 # ids de entidade do IFC (os mesmos do R02: o script anterior só acrescentou ao fim)
 TE_REF, TOCO_REF, CAP_REF = 386928, 387073, 387131
 LADOS = [
-    dict(nome='A', curva=44082, bucha=386805, tubo_fornece=44216, tubo_dreno=43070),
-    dict(nome='B', curva=44162, bucha=386853, tubo_fornece=43247, tubo_dreno=43183),
+    dict(nome='A', curva=44082, bucha=386805, bucha75=402626, tubo_fornece=44216, tubo_dreno=43070),
+    dict(nome='B', curva=44162, bucha=386853, bucha75=402640, tubo_fornece=43247, tubo_dreno=43183),
 ]
 
 # medidas em centimetro, como o modelo. Proporcao do tê 75x50 de referência (corpo de
 # 10,8 cm, derivação a 4,9 cm) reduzida para DN60.
-MEIO_CORPO = 4.4        # do centro do tê até a boca do corpo (DN60)
-DERIVACAO = 4.0         # do eixo do corpo até a boca da derivação (DN50)
-RAIO_TE_CORPO, RAIO_TE_DERIV = 3.63, 3.0
+MEIO_CORPO = 5.4        # do centro do tê até a boca do corpo (DN75; tê de referência: 10,8 cm)
+DERIVACAO = 4.9         # do eixo do corpo até a boca da derivação (DN50)
+RAIO_TE_CORPO, RAIO_TE_DERIV = 4.5, 3.0
 COMPR_TOCO = 9.2222     # mesmo toco do par de referência
-RAIO_TOCO = 3.0         # tubo DN60
-RAIO_CAP, COMPR_CAP = 3.8, 3.5
+RAIO_TOCO = 3.75        # tubo DN75
+RAIO_CAP, COMPR_CAP = 4.6, 3.5
 
-DESC_TE = 'Tê de Redução, DN60x50mm, PVC Marrom Soldável, conforme NBR 5648'
-DESC_CAP = 'Cap, DN60mm, PVC Marrom Soldável, conforme NBR 5648'
+# GUIDs das peças novas, os mesmos da primeira versão (apontamentos presos a eles)
+GUIDS = {91001: '0cB3gksVv3UAYi9R1I6gGq', 91002: '34axxTxnnCzAL3EaGiDKA2', 91003: '2h82W9_J90YQNVi3NG4zEF',
+         91011: '3cKaeXWqvFiffqnmIuxCFi', 91012: '2oNGUcDZn91PeZ19HghqY9', 91013: '0EoMuRLRH07BqUsFSMyRri'}
 
-# o que muda nas propriedades clonadas: nome da propriedade -> novo valor
-SUBST_TE = {'Tamanho': 'Ø60-Ø60-Ø50', 'Tamanho máximo': 6.0, 'Tamanho mínimo': 5.0,
-            'Descrição do Material': DESC_TE, 'Tamanho total': 'Ø60 mm-Ø60 mm-Ø50 mm',
-            'Diâmetro Nominal Máximo': 6.0, 'Diâmetro Interno': 5.34}
-SUBST_TOCO = {'Tamanho': 'Ø60', 'Diâmetro externo': 6.0, 'Diâmetro interno': 5.34, 'Diâmetro': 6.0,
-              'Tamanho total': 'Ø60 mm'}
-SUBST_CAP = {'Tamanho': 'Ø60', 'DN': 6.0, 'Raio Nominal': 3.0, 'Descrição do Material': DESC_CAP,
-             'Tamanho total': 'Ø60 mm', 'Diâmetro Interno': 5.34}
+# o que muda nas propriedades clonadas: nome da propriedade -> novo valor. O tê, o toco e o
+# cap clonam peças DN75, então não muda nada; só o tubo de fornecimento passa de 60 para 75.
+SUBST_TE, SUBST_TOCO, SUBST_CAP = {}, {}, {}
+SUBST_TUBO75 = {'Tamanho': 'Ø75', 'Diâmetro externo': 7.5, 'Diâmetro interno': 6.66, 'Diâmetro': 7.5,
+                'Tamanho total': 'Ø75 mm'}
 
 
 # ---------------------------------------------------------------- utilidades
@@ -255,6 +258,7 @@ for lado in LADOS:
     listas = listas_com(lado['curva'])
     ps_curva = apagar_peca(lado['curva'])
     ps_bucha = apagar_peca(lado['bucha'])
+    apagar_peca(lado['bucha75'])
     # sistema (nome) da curva, para as peças novas ficarem nele
     nome_sistema = None
     for ps in ps_curva:
@@ -309,6 +313,18 @@ for lado in LADOS:
                 if p in onde and re.search(r"IFCPROPERTYSINGLEVALUE\('(Length|Comprimento)'", corpo(p)):
                     linhas[onde[p]] = re.sub(r'\((?:[-\d.E+]+)\),', '(%s),' % fnum(novo_h), corpo(p), count=1)
 
+    # o tubo de fornecimento passa a DN75: perfil circular novo (o antigo pode ser de outros
+    # tubos) e propriedades clonadas com o diâmetro novo; a relação aponta para a cópia
+    a_ = ids(corpo(sS))
+    perfil75 = nova("IFCCIRCLEPROFILEDEF(.AREA.,'%s',#%d,%s)" % (
+        esc('PVC Marrom Soldável'), nova('IFCAXIS2PLACEMENT2D(#4,$)'), fnum(3.75)))
+    linhas[onde[sS]] = '#%d=IFCEXTRUDEDAREASOLID(#%d,#%d,#%d,%s);' % (sS, perfil75, a_[1], a_[2], fnum(nh_S))
+    for i_, l_ in enumerate(linhas):
+        if 'IFCRELDEFINESBYPROPERTIES' in l_ and re.search(r'\(#%d\)' % S, l_):
+            ps_ant = ids(l_)[-1]
+            ps_75 = clonar_pset(ps_ant, SUBST_TUBO75)
+            linhas[i_] = re.sub(r',#%d\);(\s*)$' % ps_ant, lambda m: ',#%d);%s' % (ps_75, m.group(1)), l_)
+
     # ---- peças novas
     identidade = ids(corpo(S))[1]         # IfcLocalPlacement do tubo (identidade no referencial comum)
     shape_ref = ids(corpo(S))[2]
@@ -346,7 +362,7 @@ for lado in LADOS:
         cab = txt(entidade_ref['el'])
         m = re.match(r"(IFC[A-Z]+)\('[^']{22}',(#\d+),'([^']*)',\$,'([^']*)',#\d+,#\d+,'[^']*'\)", cab)
         nome_el = re.sub(r':[^:]*$', ':' + tag, m.group(3))
-        el = nova("%s('%s',%s,'%s',$,'%s',#%d,#%d,'%s')" % (m.group(1), guid_ifc(), m.group(2), m.group(3).rsplit(':', 1)[0] + ':' + tag,
+        el = nova("%s('%s',%s,'%s',$,'%s',#%d,#%d,'%s')" % (m.group(1), GUIDS[int(tag)], m.group(2), m.group(3).rsplit(':', 1)[0] + ':' + tag,
                                                             m.group(4), lugar, sol, tag))
         for ps in entidade_ref['psets']:
             ps_novo = clonar_pset(ps, dict(trocas, **({'Nome do sistema': nome_sistema} if nome_sistema else {})))

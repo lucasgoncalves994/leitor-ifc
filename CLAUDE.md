@@ -12,7 +12,7 @@ código, usado pelo `hidro` e pronto para a próxima rodada.
 
 **Desde 09/12/2026 o `modelo.json` da piscina também tem o ralo lateral ajustado**
 (`gerar_ifc_ralo_lateral.py`, ver a seção "Ralo lateral: curvas trocadas por tê com cap"):
-**669 elementos, 499.446 triângulos, 384,75 m de tubo**. Os números abaixo, de 667 elementos
+**667 elementos, 499.294 triângulos, 384,71 m de tubo**. Os números abaixo, de 667 elementos
 e 384,26 m, são os do R02 como veio do Revit.
 
 Estudo de caso: `ARTST-CHI-PIS-EX-0001-MOD-PISCINA_COMPLETA-R02.ifc`
@@ -100,67 +100,54 @@ carbono K10, tês de redução, adaptadores e as caixas `00322800`). Na revisão
 5.310 → 5.150 elementos, 2.353.552 → 2.124.706 triângulos, 3.530,35 → 3.431,80 m, e saía
 o DN 89.
 
-## Ralo lateral: curvas trocadas por tê com cap (09/12/2026)
+## Ralo lateral: curvas trocadas por tê com cap (09/12/2026, revisado no mesmo dia)
 
-O ralo lateral da piscina tem 4 drenos em 2 tubos (os drenos 5 e 6, do outro lado, ficam
-fora disto). O par **#28/#29** sai de um **Tê de redução 75×50** com um toco de tubo e um
-**Cap** na ponta oposta. O par **#0/#1** saía de duas **curvas de 90° DN60** (guids
-`38a4Zab8v5iRZIBSWafNJD` e `…NJF`), cada uma seguida de uma bucha 60×50 e de um tubo DN50
-de 19 cm até o dreno. O projetista pediu que as duas curvas virassem tê com cap, como o
-outro par (apontou as curvas numa imagem do visor).
+O ralo lateral da piscina tem 4 drenos em 2 tubos (os drenos 5 e 6 ficam fora disto). O par
+**#28/#29** sai de um **Tê de redução 75×50** com um toco e um **Cap**, tudo em DN75. O par
+**#0/#1** saía de duas **curvas de 90° DN60** (guids `…NJD`, `…NJF`), cada uma seguida de
+bucha 60×50 e tubo DN50. O projetista pediu que virassem tê com cap, como o outro par.
 
-**Como foi decidido o dimensionamento** (o projetista pediu para avaliar o tubo que chega e
-o tê de derivação): o tubo que chega é DN75, e o tê que deriva para os dois ralos (`#9`, guid
-`38a4Zab8v5iRZIBSWafNVP`) é um **Tê DN75 normal**, com as duas buchas 75×60 que a correção
-de 23/11 pôs nas bocas dele. Isso **fica como está**: a passagem para DN60 continua sendo
-necessária. Só as duas curvas mudam. Em cada lado:
+**Primeira versão (commit `635effc`)**: tê 60×50, toco e cap DN60, tubos DN60 mantidos, com as
+2 buchas 75×60 do tê DN75 `…NVP`. **Revisão, por apontamentos do projetista no próprio leitor**
+(09/12, nos GUIDs das peças): buchas 75×60 "não precisa mais" (saem), tê "75X50", tubos de
+fornecimento `…NHn` e `…NJJ` "75mm", tocos e caps "50mm". O "50mm" contradizia o par de
+referência (toco e cap ficam na ponta do corpo, DN75); perguntado, o projetista respondeu
+**DN75** (depois de ter marcado "DN50 mesmo", que foi desfeito). O desenho final é, então,
+**igual ao par de referência**: tubo DN75 → **Tê de redução 75×50** (derivação DN50 para o
+ralo) e, do outro lado do corpo, **toco DN75 de 9,2 cm + Cap DN75**. Sem nenhuma bucha ali.
+O tê DN75 `…NVP` liga direto nos dois tubos DN75; o DN60 some do ralo lateral.
 
-- saem a **curva DN60** e a **bucha 60×50** que vinha depois dela (o tê de redução já faz
-  essa redução; no par de referência também não há bucha separada);
-- entra um **Tê de redução DN60×50** onde estava a quina (o cruzamento dos eixos dos dois
-  tubos), com a derivação DN50 para o ralo;
-- do outro lado do corpo entram um **toco de tubo DN60 de 9,2 cm** e um **Cap DN60**;
-- os dois tubos vizinhos **alongam** até encostar no tê (DN60: 63,1→70,2 cm e 54,8→61,9 cm;
-  DN50: 19,3→27,2 cm), como o Revit faria, e as portas são religadas.
+**Como funciona.** `gerar_ifc_ralo_lateral.py` parte do IFC **anterior à troca** (o
+`modelo.json` do commit `37f172a`: `git show 37f172a:modelo.json > modelo-anterior.json`) e
+roda como `python gerar_ifc_ralo_lateral.py saida.ifc modelo-anterior.json`; depois
+`python preparar_modelo.py saida.ifc`. O `modelo.json` atual já tem a troca e o script para
+com uma mensagem clara se a curva não existe. Ordem histórica: R02 →
+`gerar_ifc_corrigido.py` → `gerar_ifc_ralo_lateral.py`.
 
-**Alternativa não adotada:** fazer o par #0/#1 igual ao #28/#29 também em diâmetro, com
-tubos DN75 e tê 75×50, o que eliminaria o DN60 e as buchas 75×60. Foi descartada porque
-desfaria o que o próprio projetista pediu em 23/11 (DN60 nessas duas derivações).
+- Por lado saem: curva DN60, bucha 60×50 e bucha 75×60 (**6 peças a menos, 6 novas**: tê, toco
+  e cap por lado). As propriedades das novas são **clonadas** do tê 75×50, do toco e do cap
+  do par de referência (`TE_REF`, `TOCO_REF`, `CAP_REF`); só `Nome do sistema` muda
+  (`PISCINA - RALO LATERAL 3`, o da curva). As peças novas **reusam os GUIDs da primeira
+  versão** (`GUIDS`), para os apontamentos já presos a elas continuarem valendo; os 10 GUIDs
+  estão em `APONT_FEITOS` (marcados como concluídos).
+- **Tubo de fornecimento** passa de DN60 para DN75: perfil circular novo (raio 3,75) e **cada
+  conjunto de propriedades clonado** com `Tamanho Ø75`, diâmetros 7,5/6,66 e `Tamanho total`
+  (o tubo tem 12 conjuntos; a relação passa a apontar para a cópia). O tubo DN50 alonga até a
+  derivação; as portas das pontas são movidas junto; `Length`/`Comprimento` reescritos.
+- **Geometria aproximada** (cilindros: corpo do tê Ø9, derivação Ø6, toco Ø7,5, cap Ø9,2×3,5 cm)
+  e cotas do Revit não recalculadas: serve para ver e contar, não veio do projeto.
 
-**Como funciona o script.** `gerar_ifc_ralo_lateral.py` parte do `modelo.json` — que **já é**
-o IFC corrigido por `gerar_ifc_corrigido.py` — e grava outro IFC; depois
-`python preparar_modelo.py <ifc>` regera o `modelo.json`. Por isso `gerar_ifc_corrigido.py`
-**não roda mais sobre o `modelo.json` atual** (procuraria as buchas 75×50, que já não
-existem), e o novo script para com uma mensagem clara se a troca já foi aplicada. A ordem
-histórica é: R02 original → `gerar_ifc_corrigido.py` → `gerar_ifc_ralo_lateral.py`.
+**Armadilhas pagas.** (1) O Revit **compartilha** propriedades idênticas entre centenas de
+conjuntos; só pode sair a que nenhum conjunto vivo cita (a 1ª versão deixou 25 referências
+pendentes). (2) O IFC embutido tem fim de linha **`\r\n`**: regex com `$` não casa, e a troca do
+conjunto de propriedades do tubo falhou em silêncio (tubo seguia DN60 no leitor) até usar
+`(\s*)$`.
 
-- As propriedades das peças novas são **clonadas** do tê 75×50, do toco e do cap do outro par
-  (`TE_REF`, `TOCO_REF`, `CAP_REF`) e só o que depende do diâmetro é trocado: `Tamanho`
-  (`Ø60-Ø60-Ø50`), `Descrição do Material`, `Tamanho total`, diâmetros. É de lá que o
-  leitor tira família, bitola e sistema. O sistema é o da curva que saiu
-  (`PISCINA - RALO LATERAL 3`).
-- A **geometria é aproximada** (cilindros: corpo do tê Ø7,3, derivação Ø6,0, toco Ø6,0, cap
-  Ø7,6×3,5 cm) e **as cotas do Revit** (Cota A, Chanfro…) **não são recalculadas**. Serve
-  para ver e contar, não veio do projeto — como as buchas de 23/11.
-- **Tubos vizinhos:** o comprimento está no `IfcExtrudedAreaSolid` de cada um (ponto de início,
-  direção e profundidade, no referencial comum `#35`). A ponta que muda é a mais próxima da
-  quina, e a **porta** daquela ponta é movida junto. As propriedades `Length` e `Comprimento`
-  dos dois tubos também são reescritas.
-
-**Armadilha paga: propriedades compartilhadas.** O Revit reaproveita propriedades idênticas
-entre centenas de conjuntos (a "Fase criada" aparece em 663). A primeira versão apagava as
-propriedades de cada conjunto que saía e deixou **25 referências pendentes** no arquivo.
-Só sai a propriedade que nenhum conjunto restante cita. Conferido no fim: 0 referências a
-entidade inexistente, 0 id repetido, 2 `ENDSEC`.
-
-**Conferido no leitor:** 667 → 669 elementos (−4 retirados, +6 novos); saem exatamente 2
-curvas DN60 (2→0) e 2 buchas 60×50 (7→5); caps 10→12; os 2 tês leem a bitola `[60,50]` e
-ficam em `PISCINA - RALO LATERAL`; a cadeia por portas fecha nos dois lados (**tubo DN60 ↔
-tê ↔ tubo DN50**, e **tê ↔ toco ↔ cap**); tubo 384,26 → 384,75 m. Renderização antes/depois
-com a mesma câmera: as peças novas caem onde estavam as curvas.
-
-Dois apontamentos da semente aparecem como "peça não está neste modelo": são as 2 buchas
-75×50 retiradas em 23/11, já marcadas como concluídas — não vêm desta mudança.
+**Conferido no leitor:** 667 elementos (−6, +6); 0 curvas DN60; buchas 60×50 7→5; caps 10→12;
+os 2 tês leem a bitola `[75,50]`, ficam em `PISCINA - RALO LATERAL`; os 2 tubos de fornecimento
+leem **DN75**; cadeia por portas fecha: **tubo DN75 ↔ tê ↔ tubo DN50** e **tê ↔ toco ↔ cap**;
+tubo 384,26 → 384,71 m; 0 referência pendente, 0 id repetido, 2 `ENDSEC`.
+Os 2 apontamentos "peça não está neste modelo" da semente são as buchas 75×50 de 23/11.
 
 ## O problema que originou o projeto
 
