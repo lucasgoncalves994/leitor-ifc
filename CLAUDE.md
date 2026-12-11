@@ -560,6 +560,19 @@ saíram** a pedido. Agora são quatro:
   Ao mudar o leitor, republicar a página (`index.html`, `.js`, `modelo.json`, `modelo-hidro.json`
   e o arquivo único).
 
+## Adicionar projetos ao site (11/12/2026)
+
+Botão **"Adicionar projeto"** no cabeçalho (`#addBtn`): escolhe um `.ifc`, pede o nome, comprime (gzip) e
+guarda no **IndexedDB deste navegador** (`leitor-ifc-projetos`, `projetoGuardar/Lero/Listar`). Vira uma
+opção do seletor (`?modelo=local-<nome>-<id>`), com o IFC **inteiro** (sem `fora` nem `correcoes`). O
+site é estático (GitHub Pages), então isso **não é compartilhado**: outro computador não o vê. Para
+valer para todos: "Baixar para publicar" gera o `modelo-<chave>.json`, ou, a partir do .ifc,
+`python adicionar_modelo.py <ifc> <chave> "<Nome>"` (grava `modelo-<chave>.json` e registra em
+`modelos.json`, que o seletor lê); depois commit e push. `?modelo=<chave>` sem entrada em `MODELOS`
+abre `modelo-<chave>.json`. Edições e apontamentos ficam por chave (`SUF_MODELO`). O arquivo único
+não tem o botão (`build_standalone.py` o remove). Conferido no Chromium: adicionar → abrir em aba
+nova → 688 elementos, lista com os 3 modelos, sem erro.
+
 ## Uniões embutidas em equipamentos (hoje desligado)
 
 **Estado atual:** `SEPARAR_UNIOES = false` em `ifc-build.js`. O projetista pediu

@@ -2007,8 +2007,12 @@ const MODELO = (() => {
   let q = '';
   try { q = new URLSearchParams(location.search).get('modelo') || ''; } catch (err) { }
   return MODELOS.find(m => m.chave === q) ||
+    // projeto adicionado pelo botão: o IFC fica guardado neste navegador (IndexedDB)
+    (/^local-[\w-]+$/.test(q) ? { chave: q, nome: q, local: true } : null) ||
     // também aceita o nome do arquivo, desde que seja um .json da própria pasta
-    (/^[\w.-]+\.json$/.test(q) ? { chave: q, arquivo: q, nome: q } : MODELOS[0]);
+    (/^[\w.-]+\.json$/.test(q) ? { chave: q, arquivo: q, nome: q } : null) ||
+    // projeto publicado por adicionar_modelo.py: modelo-<chave>.json, listado em modelos.json
+    (/^[\w-]+$/.test(q) && q !== 'piscina' ? { chave: q, arquivo: 'modelo-' + q + '.json', nome: q } : MODELOS[0]);
 })();
 // cada modelo guarda suas edições e seus apontamentos; o primeiro mantém as chaves antigas
 const SUF_MODELO = MODELO.chave === 'piscina' ? '' : '-' + MODELO.chave;
@@ -2051,11 +2055,48 @@ function progresso(f, msg) {
   return new Promise(r => requestAnimationFrame(() => r()));
 }
 
-function montarSeletorModelo() {
+/* ---- projetos adicionados pelo usuário (IndexedDB, só neste navegador) ---- */
+const BD_NOME = 'leitor-ifc-projetos';
+function bd() {
+  return new Promise((ok, erro) => {
+    const r = indexedDB.open(BD_NOME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('projetos', { keyPath: 'chave' });
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => erro(r.error);
+  });
+}
+async function bdOp(modo, fn) {
+  const db = await bd();
+  return new Promise((ok, erro) => {
+    const t = db.transaction('projetos', modo), req = fn(t.objectStore('projetos'));
+    t.oncomplete = () => ok(req && req.result);
+    t.onerror = () => erro(t.error);
+  });
+}
+const projetoGuardar = (reg) => bdOp('readwrite', st => st.put(reg));
+const projetoLer = (chave) => bdOp('readonly', st => st.get(chave));
+const projetosListar = () => bdOp('readonly', st => st.getAll()).then(l => l || []).catch(() => []);
+async function gunzipTexto(blob) {
+  return await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+}
+
+async function montarSeletorModelo() {
   const sel = $('#modeloSel');
   if (!sel) return;
-  for (const m of MODELOS) sel.appendChild(Object.assign(el('option'), { value: m.chave, textContent: m.nome }));
-  if (!MODELOS.some(m => m.chave === MODELO.chave))     // modelo passado pelo nome do arquivo
+  // projetos publicados com adicionar_modelo.py (lista opcional, na pasta do site)
+  let publicados = [];
+  try {
+    const r = await fetch('modelos.json', { cache: 'no-cache' });
+    if (r.ok) publicados = await r.json();
+  } catch (err) { }
+  const locais = await projetosListar();
+  const lista = MODELOS.slice();
+  for (const p of publicados)
+    if (p && p.chave && !lista.some(m => m.chave === p.chave)) lista.push({ chave: p.chave, nome: p.nome || p.chave });
+  for (const p of locais) lista.push({ chave: p.chave, nome: p.nome + ' (neste navegador)', local: true });
+  for (const m of lista) sel.appendChild(Object.assign(el('option'), { value: m.chave, textContent: m.nome }));
+  const atual = lista.find(m => m.chave === MODELO.chave);
+  if (!atual)                                           // modelo passado pelo nome do arquivo
     sel.appendChild(Object.assign(el('option'), { value: MODELO.chave, textContent: MODELO.nome }));
   sel.value = MODELO.chave;
   sel.onchange = () => {
@@ -2063,8 +2104,8 @@ function montarSeletorModelo() {
     sel.value = MODELO.chave;                            // esta aba continua no modelo dela
     window.open(alvo, '_blank', 'noopener');
   };
-  const atual = MODELOS.find(m => m.chave === MODELO.chave);
   if (atual) {
+    MODELO.nome = atual.nome;
     document.title = 'Leitor IFC — ' + atual.nome;
     $('#loading').querySelector('h2').textContent = 'Leitor IFC — ' + atual.nome;
   }
@@ -2072,12 +2113,18 @@ function montarSeletorModelo() {
 
 async function iniciar() {
   try {
-    montarSeletorModelo();
+    await montarSeletorModelo();
     // o parser consulta este filtro ao montar cada peça
     modeloDoSite = true;
     if (MODELO.fora) window.FILTRO_ELEMENTO = (e) => !MODELO.fora(e);
     await progresso(0.01, 'Baixando o modelo');
-    const texto = await descompacta(MODELO.arquivo);
+    let texto;
+    if (MODELO.local) {
+      const reg = await projetoLer(MODELO.chave);
+      if (!reg) throw new Error('Este projeto foi adicionado em outro navegador ou apagado. Use "Adicionar projeto" para enviar o IFC de novo.');
+      S.nomeArquivo = reg.origem || reg.nome;
+      texto = await gunzipTexto(reg.blob);
+    } else texto = await descompacta(MODELO.arquivo);
     await montar(texto);
     if (S.nomeArquivo) $('#fileName').textContent = S.nomeArquivo;
     syncAoAbrir();                       // puxa o que está na nuvem e publica o daqui
@@ -4892,6 +4939,52 @@ $('#fileInput').onchange = async (e) => {
     $('#lerr').textContent = err.message || String(err);
     $('#lmsg').textContent = 'Escolha outro arquivo:';
   }
+};
+/* ---- Adicionar projeto: guarda o IFC como mais um modelo da lista ----
+   O site é estático, então o arquivo fica no IndexedDB deste navegador (comprimido).
+   Para valer em qualquer computador, "Baixar para publicar" gera o modelo-<chave>.json
+   que vai para a pasta do site (adicionar_modelo.py faz o mesmo a partir do .ifc). */
+if ($('#addBtn')) $('#addBtn').onclick = () => $('#addInput').click();
+if ($('#addInput')) $('#addInput').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const cx = el('div'); cx.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
+  const caixa = el('div'); caixa.style.cssText = 'background:var(--bg,#fff);color:var(--fg,#111);border:1px solid var(--line,#ccc);border-radius:10px;padding:18px;width:min(440px,92vw);display:flex;flex-direction:column;gap:10px';
+  const msg = el('div', null, 'Nome do projeto:');
+  const nome = el('input'); nome.value = f.name.replace(/\.ifc$/i, ''); nome.style.cssText = 'padding:7px;font:inherit';
+  const estado = el('div'); estado.style.cssText = 'font-size:13px;min-height:1.2em';
+  const linha = el('div'); linha.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end';
+  const salvar = el('button', 'btn pri', 'Adicionar'), cancelar = el('button', 'btn', 'Cancelar');
+  linha.append(cancelar, salvar); caixa.append(msg, nome, estado, linha); cx.appendChild(caixa); document.body.appendChild(cx);
+  cancelar.onclick = () => cx.remove();
+  salvar.onclick = async () => {
+    salvar.disabled = true; nome.disabled = true;
+    try {
+      estado.textContent = 'Lendo ' + f.name + '…';
+      const txt = new TextDecoder('utf-8').decode(await f.arrayBuffer());
+      if (!/ISO-10303-21/i.test(txt.slice(0, 400))) throw new Error('Este arquivo não parece ser um IFC no formato STEP.');
+      estado.textContent = 'Comprimindo e guardando…';
+      const blob = await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+      const rotulo = nome.value.trim() || f.name;
+      const chave = 'local-' + (rotulo.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'projeto') + '-' + Date.now().toString(36);
+      await projetoGuardar({ chave, nome: rotulo, origem: f.name, data: new Date().toISOString(), blob });
+      estado.textContent = '✓ "' + rotulo + '" foi adicionado à lista de modelos (neste navegador).';
+      linha.textContent = '';
+      const abrir = el('button', 'btn pri', 'Abrir projeto');
+      abrir.onclick = () => { window.open(location.pathname + '?modelo=' + encodeURIComponent(chave), '_blank', 'noopener'); cx.remove(); };
+      const publicar = el('button', 'btn', 'Baixar para publicar');
+      publicar.onclick = async () => {
+        const url = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
+        const pacote = JSON.stringify({ formato: 'gzip+base64', origem: f.name, gz: url.slice(url.indexOf(',') + 1) });
+        baixarArquivo('modelo-' + chave.replace(/^local-/, '').replace(/-[a-z0-9]+$/, '') + '.json', new Blob([pacote], { type: 'application/json' }));
+      };
+      const fechar = el('button', 'btn', 'Fechar'); fechar.onclick = () => { cx.remove(); location.reload(); };
+      linha.append(fechar, publicar, abrir);
+    } catch (err) {
+      estado.textContent = err.message || String(err);
+      salvar.disabled = false; nome.disabled = false;
+    }
+  };
 };
 /* ---------------------------------------------------------
    Levar edições, conjuntos e apontamentos para outro computador

@@ -53,6 +53,10 @@ assert n == 1, 'botao de baixar nao encontrado'
 html, n = re.subn(r'\s*<select id="modeloSel"[\s\S]*?</select>', '', html, count=1)
 assert n == 1, 'seletor de modelos nao encontrado'
 
+# 4c2. adicionar projeto guarda no navegador e abre por ?modelo=: nao se aplica ao arquivo unico
+html, n = re.subn(r'\s*<button class="btn" id="addBtn"[\s\S]*?</button>\s*<input type="file" id="addInput"[^>]*>', '', html, count=1)
+assert n == 1, 'botao de adicionar projeto nao encontrado'
+
 # 4d. manifesto, icones e service worker sao do site: no arquivo unico seriam
 #     links quebrados (e o SW nem roda em file://)
 for marca in ('pwa', 'pwa:js'):
