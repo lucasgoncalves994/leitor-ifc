@@ -12,8 +12,10 @@ código, usado pelo `hidro` e pronto para a próxima rodada.
 
 **Desde 09/12/2026 o `modelo.json` da piscina também tem o ralo lateral ajustado**
 (`gerar_ifc_ralo_lateral.py`, ver a seção "Ralo lateral: curvas trocadas por tê com cap"):
-**667 elementos, 499.294 triângulos, 384,71 m de tubo**. Os números abaixo, de 667 elementos
-e 384,26 m, são os do R02 como veio do Revit.
+**667 elementos, 499.294 triângulos, 384,71 m de tubo**. **Desde 11/12/2026 ele também traz o
+traçado da prancha de iluminação R03** (`gerar_ifc_eletrodutos_z.py`, seção "Prancha de
+iluminação R03"): **688 elementos, 500.570 triângulos, 434,79 m de tubo**. Os números abaixo, de
+667 elementos e 384,26 m, são os do R02 como veio do Revit.
 
 Estudo de caso: `ARTST-CHI-PIS-EX-0001-MOD-PISCINA_COMPLETA-R02.ifc`
 (`modelo.json`) — IFC2X3, exportado pelo Revit 2024 (PTB, 18/11/2026), unidade
@@ -148,6 +150,41 @@ os 2 tês leem a bitola `[75,50]`, ficam em `PISCINA - RALO LATERAL`; os 2 tubos
 leem **DN75**; cadeia por portas fecha: **tubo DN75 ↔ tê ↔ tubo DN50** e **tê ↔ toco ↔ cap**;
 tubo 384,26 → 384,71 m; 0 referência pendente, 0 id repetido, 2 `ENDSEC`.
 Os 2 apontamentos "peça não está neste modelo" da semente são as buchas 75×50 de 23/11.
+
+## Prancha de iluminação R03: eletrodutos Z1, Z2 e Z3 (11/12/2026)
+
+A prancha `ARTST-CHI-PIS-EX-0006-LAZ-ILUMINACAO-R03.pdf` (A0, 1:35, "Ajuste de luminárias,
+circuitos e passagens", 10/12/2026) traz o que o modelo não tinha: **Z1** (eletroduto flexível PVC
+amarelo Ø25, fixo na laje: sobe pelo pilar a partir da CP-Z1 e vai ao controlador), **Z2** (PEAD Ø40,
+sob o piso, controlador → CP-Z2) e **Z3** (PEAD Ø25, sob o piso, controlador → CP-Z3), as **3 caixas
+de passagem de piso** (CP-Z1 e CP-Z3 12x12, CP-Z2 25x25), o **QDC-PISCINA** e o **controlador LED**
+(h = 1,50 m). `gerar_ifc_eletrodutos_z.py` parte do `modelo.json` e grava outro IFC; depois
+`python preparar_modelo.py <ifc>`. Ordem: R02 → `gerar_ifc_corrigido.py` →
+`gerar_ifc_ralo_lateral.py` → `gerar_ifc_eletrodutos_z.py`. Para com mensagem se a tag 92001 já existe.
+
+**Como a prancha virou coordenada (vale para as próximas pranchas desta obra).** A planta é vetorial
+(PDF de cairo): `pdftocairo -svg` e ler os `<path>`. O fundo cinza é a própria hidráulica do modelo: a
+caixa envolvente dele mede 2403,2 x 1230,3 pt e, a 1:35 (12,347 mm/pt), dá 29,67 x 15,19 m, **igual à do
+`modelo.json`** (mesma escala, sem rotação, y invertido). Transformação: `x_cm = 317,616 + (px − 284,383)
+· 1,23472`, `y_cm = 860,957 − (py − 97,367) · 1,23472` (px/py em pt do SVG; aplicar o `transform` de cada
+`<path>`). Prova: os eletrodutos amarelos da prancha caem em cima dos DN25 que o modelo já tem. Armadilha:
+**o z do IFC é a cota do leitor + 120 cm** (as caixas pedidas em z = −66 saíram em −186); XY não muda.
+
+**O que a prancha não dá (cotas assumidas, a confirmar):** piso da casa de máquinas z = −95 cm (topo da
+laje do modelo); Z2/Z3 no meio dessa laje (−102,5); laje do teto onde corre o Z1 em +247 cm (com isso o Z1
+mede 15,7 m; a prancha lista 16 m); quadros com base a 1,50 m, 45 cm de altura e a profundidade da
+planta; caixas centradas em z = −60 (a altura dos eletrodutos dos refletores que chegam nelas);
+diâmetro interno do flexível = 85% do externo. Raios de curva desprezados (cada trecho vai de canto a
+canto) e sem portas. Resultado: 16 trechos de eletroduto (`IfcFlowSegment`, tags 92001-92024, **um
+elemento por trecho reto**, porque o comprimento do leitor vem do primeiro sólido), 3 caixas e 2
+quadros (`IfcDistributionElement`, categoria "Elemento de instalação"), todos no sistema `PISCINA -
+ELÉTRICA` e no pavimento `Base da Piscina`. Z1 15,7 m, Z2 17,4 m, Z3 17,0 m: o DN 40 passa a existir.
+
+**Diferenças entre a prancha e o modelo que NÃO foram mexidas** (decisão do projetista): a prancha
+desenha 10 refletores (9 de cabo de 10 m, 1 de 20 m) e o modelo tem 15; as posições também diferem
+(ex.: 2 refletores no trecho de Z1 a 3,00 m um do outro, contra 3 a 2,31 m no modelo). O controlador
+Smartpool do modelo está a ~1,2 m do retângulo "CONTROLADOR LED" da prancha, então ele aparece duas
+vezes: o antigo e o novo (peça 92112).
 
 ## O problema que originou o projeto
 
