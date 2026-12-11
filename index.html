@@ -2337,7 +2337,7 @@ const APONT_SEED = [
    usuário escreveu, já que a marca é o GUID da peça). O texto não é mexido. */
 const APONT_FEITOS_KEY = 'leitor-ifc-apont-feitos';
 const APONT_FEITOS = {
-  versao: 'correcoes-r02-2026-12-09',
+  versao: 'eletrica-r03-2026-12-11',
   guids: [
     '38a4Zab8v5iRZIBSWafNVP',   // tê do ralo lateral: virou Tê DN75 + 2 buchas 75x60
     '0uh82hoVn9RxUDRnHr2yl9',   // tê do retorno filtrado: virou Tê DN75
@@ -2353,7 +2353,35 @@ const APONT_FEITOS = {
     '34axxTxnnCzAL3EaGiDKA2',   // toco, cap: ficaram em DN75 (o "50mm" foi trocado por 75 depois)
     '2h82W9_J90YQNVi3NG4zEF',
     '2oNGUcDZn91PeZ19HghqY9',
-    '0EoMuRLRH07BqUsFSMyRri'
+    '0EoMuRLRH07BqUsFSMyRri',
+    // 11/12/2026: prancha R03 substituiu a elétrica e as luminárias (refletores 18W, eletrodutos DN25,
+    // curvas e o Smartpool antigo saíram; os apontamentos de 'pontas soltas' deixam de valer)
+    '3Sj1VQyqjDfvzTKmM1xQoM', '3Sj1VQyqjDfvzTKmM1xQsd', '3Sj1VQyqjDfvzTKmM1xQsy',
+    '3Sj1VQyqjDfvzTKmM1xQsn', '3Sj1VQyqjDfvzTKmM1xQss', '3Sj1VQyqjDfvzTKmM1xQsB',
+    '3Sj1VQyqjDfvzTKmM1xQs7', '3Sj1VQyqjDfvzTKmM1xQsS', '3Sj1VQyqjDfvzTKmM1xQvf',
+    '3Sj1VQyqjDfvzTKmM1xQvZ', '3Sj1VQyqjDfvzTKmM1xQvu', '3Sj1VQyqjDfvzTKmM1xQvz',
+    '3Sj1VQyqjDfvzTKmM1xQvP', '3Sj1VQyqjDfvzTKmM1xQuz', '3Sj1VQyqjDfvzTKmM1xQu2',
+    '3Sj1VQyqjDfvzTKmM1xQxx', '3Sj1VQyqjDfvzTKmM1xQxD', '3Sj1VQyqjDfvzTKmM1xQxV',
+    '3Sj1VQyqjDfvzTKmM1xQwX', '3Sj1VQyqjDfvzTKmM1xQwr', '3Sj1VQyqjDfvzTKmM1xQzF',
+    '3Sj1VQyqjDfvzTKmM1xQ38', '3Sj1VQyqjDfvzTKmM1xQ39', '3Sj1VQyqjDfvzTKmM1xQ9a',
+    '28rISPYGL4OgcooAd7AEyb', '28rISPYGL4OgcooAd7AEx8', '28rISPYGL4OgcooAd7AEx0',
+    '28rISPYGL4OgcooAd7AExe', '28rISPYGL4OgcooAd7AExW', '28rISPYGL4OgcooAd7AEuo',
+    '28rISPYGL4OgcooAd7AEdC', '28rISPYGL4OgcooAd7AEdZ', '28rISPYGL4OgcooAd7AEdx',
+    '28rISPYGL4OgcooAd7AEc1', '28rISPYGL4OgcooAd7AEcP', '28rISPYGL4OgcooAd7AEdv',
+    '28rISPYGL4OgcooAd7AEch', '28rISPYGL4OgcooAd7AEb4', '28rISPYGL4OgcooAd7AEb_',
+    '28rISPYGL4OgcooAd7AEae', '28rISPYGL4OgcooAd7AEYW', '28rISPYGL4OgcooAd7ADNZ',
+    '28rISPYGL4OgcooAd7ADNX', '28rISPYGL4OgcooAd7ADNv', '28rISPYGL4OgcooAd7ADNt',
+    '28rISPYGL4OgcooAd7ADMj', '28rISPYGL4OgcooAd7ADMh', '28rISPYGL4OgcooAd7ADMZ',
+    '28rISPYGL4OgcooAd7ADMX', '28rISPYGL4OgcooAd7ADLC', '28rISPYGL4OgcooAd7ADLA',
+    '28rISPYGL4OgcooAd7ADL2', '28rISPYGL4OgcooAd7ADL0', '14kitzQiXA3eSEZfaXaOcB',
+    '14kitzQiXA3eSEZfaXaOdb', '14kitzQiXA3eSEZfaXaOec', '28rISPYGL4OgcooAd7AEbi',
+    '28rISPYGL4OgcooAd7AEay', '28rISPYGL4OgcooAd7AEXW', '28rISPYGL4OgcooAd7AEdA',
+    '1YlFcC5lL5hvysvOBIqh4p', '1YlFcC5lL5hvysvOBIqh5k', '1YlFcC5lL5hvysvOBIqhA9',
+    '14kitzQiXA3eSEZfaXaOdR', '14kitzQiXA3eSEZfaXaOd6', '14kitzQiXA3eSEZfaXaOdD',
+    '14kitzQiXA3eSEZfaXaOcu', '14kitzQiXA3eSEZfaXaOey', '1YlFcC5lL5hvysvOBIqioL',
+    '1YlFcC5lL5hvysvOBIqip1', '1YlFcC5lL5hvysvOBIqimD', '1YlFcC5lL5hvysvOBIqimf',
+    '1YlFcC5lL5hvysvOBIqis9', '28rISPYGL4OgcooAd7AEed', '28rISPYGL4OgcooAd7AEey',
+    '28rISPYGL4OgcooAd7AEen', '3yD0PfY5b6sfvdbwlkeSWP'
   ]
 };
 

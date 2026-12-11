@@ -14,7 +14,7 @@ código, usado pelo `hidro` e pronto para a próxima rodada.
 (`gerar_ifc_ralo_lateral.py`, ver a seção "Ralo lateral: curvas trocadas por tê com cap"):
 **667 elementos, 499.294 triângulos, 384,71 m de tubo**. **Desde 11/12/2026 ele também traz o
 traçado da prancha de iluminação R03** (`gerar_ifc_eletrodutos_z.py`, seção "Prancha de
-iluminação R03"): **688 elementos, 500.570 triângulos, 434,79 m de tubo**. Os números abaixo, de
+iluminação R03"): **688 elementos, 500.570 triângulos, 434,79 m de tubo**. **Desde 11/12/2026 a elétrica e as luminárias foram trocadas pelo desenho da R03** (`gerar_ifc_eletrica_r03.py`): **653 elementos, 491.924 triângulos, 406,83 m de tubo**. Os números abaixo, de
 667 elementos e 384,26 m, são os do R02 como veio do Revit.
 
 Estudo de caso: `ARTST-CHI-PIS-EX-0001-MOD-PISCINA_COMPLETA-R02.ifc`
@@ -180,11 +180,30 @@ elemento por trecho reto**, porque o comprimento do leitor vem do primeiro sóli
 quadros (`IfcDistributionElement`, categoria "Elemento de instalação"), todos no sistema `PISCINA -
 ELÉTRICA` e no pavimento `Base da Piscina`. Z1 15,7 m, Z2 17,4 m, Z3 17,0 m: o DN 40 passa a existir.
 
-**Diferenças entre a prancha e o modelo que NÃO foram mexidas** (decisão do projetista): a prancha
-desenha 10 refletores (9 de cabo de 10 m, 1 de 20 m) e o modelo tem 15; as posições também diferem
-(ex.: 2 refletores no trecho de Z1 a 3,00 m um do outro, contra 3 a 2,31 m no modelo). O controlador
-Smartpool do modelo está a ~1,2 m do retângulo "CONTROLADOR LED" da prancha, então ele aparece duas
-vezes: o antigo e o novo (peça 92112).
+**A R03 substitui o desenho antigo da elétrica (11/12/2026).** O projetista esclareceu que o desenho
+original tinha problemas de elétrica e de luminária e que a R03 foi enviada para corrigi-los.
+`gerar_ifc_eletrica_r03.py` (roda sobre o `modelo.json` já com Z1/Z2/Z3; para com mensagem se a
+tag 93001 já existe) **tira** 76 peças do sistema `PISCINA - ELÉTRICA` (14 refletores RGB 18W e os
+eletrodutos e curvas DN25 deles) e o **Smartpool antigo** (`3yD0PfY5b6sfvdbwlkeSWP`, a 1,2 m do
+controlador desenhado na R03, que é a peça 92112), e **desenha**: 9 refletores, 21 trechos de tubo
+Ø25 PVC marrom soldável (43,9 m) e 12 curvas de 90°. Com o 9W da piscina pequena (que a R03 não
+mexe, assim como tubos e curvas dela) são os **10 refletores da prancha**. Circuitos: Z1 2 refletores
+(x 1408 e 1708) → CP-Z1; Z2-A 2 (x 2150 e 2370) → CP-Z2; Z2-B 3 (x 2886 no fundo; x 3063 na parede
+leste, 2) → CP-Z2; Z3 2 (x 2868 e 3058) → CP-Z3. Os eixos vêm dos contornos amarelos da prancha
+(2,5 cm de largura; o eixo é o meio) e vão do bocal do refletor até a face da caixa. Tags 93001+
+(tubos), 93101+ (curvas), 93201+ (refletores); propriedades **clonadas** do tubo `28rISPY…AEXW`, da
+curva `28rISPY…AEdC` e do refletor `3Sj1VQy…xQoM` antes de eles saírem.
+- Cada refletor leva a porta na ponta (a 223,54 cm acima da origem dele, como os antigos) e a
+  cadeia refletor ↔ tubo ↔ curva ↔ tubo fecha por portas. A ponta junto à caixa CP fica sem
+  ligação: as caixas não têm portas. Cotas assumidas: eixos e bocais a z = −60; curva = dois
+  braços retos de 6 cm (geometria aproximada, não veio do projeto).
+- A prancha lista 21 curvas 90° e 60 m (10 barras) de tubo; o desenho tem 12 + 2 curvas e ~47 m
+  contando a piscina pequena. A diferença é provavelmente curva extra no pé de cada refletor e
+  sobra de barra: **a confirmar com o projetista**.
+- Os 4 apontamentos da semente sobre "eletroduto DN25: trecho interrompido / pontas soltas" e os
+  que existissem nas outras 76 peças entram em `APONT_FEITOS` (versão `eletrica-r03-2026-12-11`).
+- Ordem completa: R02 → `gerar_ifc_corrigido.py` → `gerar_ifc_ralo_lateral.py` →
+  `gerar_ifc_eletrodutos_z.py` → `gerar_ifc_eletrica_r03.py`.
 
 ## O problema que originou o projeto
 
