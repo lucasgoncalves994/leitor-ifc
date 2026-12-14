@@ -205,6 +205,40 @@ curva `28rISPY…AEdC` e do refletor `3Sj1VQy…xQoM` antes de eles saírem.
 - Ordem completa: R02 → `gerar_ifc_corrigido.py` → `gerar_ifc_ralo_lateral.py` →
   `gerar_ifc_eletrodutos_z.py` → `gerar_ifc_eletrica_r03.py`.
 
+## Ajustes de especificação da R03 (12/12/2026)
+
+`gerar_ifc_ajustes_r03.py` (roda sobre o `modelo.json` depois de `gerar_ifc_eletrica_r03.py`; para
+com mensagem se `Cabos (prancha R03)` já existe) só mexe em **propriedades e nomes**, não em geometria:
+- **Refletores** (os 9 novos + o da piscina pequena): "RGB 18W"/"RGB 9W" → **RGB 10W**, 12 V, 4 fios
+  (branco = comum; vermelho, verde, azul), para 25 mm, cabo original de 10 m. Nome, `Reference`,
+  `Família e tipo`, `Tipo` e `Descrição do Material` reescritos (conjuntos **clonados**, o Revit
+  compartilha propriedades); conjunto novo **"Elétrica (prancha R03)"** com Potência, Tensão, Fios,
+  Cabo original e Circuito. **Cabo de 20 m: o refletor do eletroduto maior do Z2** (tag 93207, o da
+  parede leste em y ≈ 288; informado pelo projetista), os demais 10 m.
+- **Circuitos do Z2 como na prancha:** Z2-A com 3 refletores (x 2150, 2370 e 2886), Z2-B com 2 (parede
+  leste). O 2886 estava rotulado Z2-B antes; a geometria não mudou.
+- **Cabos** (conjunto "Cabos (prancha R03)"): cada trecho Z1/Z2/Z3 leva `PP 4x2,5mm² - 0,6/1kV`,
+  nº de cabos (Z2 leva 2) e comprimento (trecho × nº). Soma 67,4 m (Z1 15,7 · Z2 34,7 · Z3 17,0); a
+  prancha lista 76 m, a diferença é folga. Os 21 tubos Ø25 dos ramais levam o cabo original do
+  refletor (10 m ou 20 m). **O cabo não é desenhado em 3D** (corre dentro do eletroduto) e ainda
+  **não entra no quantitativo/Excel**, só no painel da peça.
+- **Controladores:** peça 92112 = Smartpool Tholz + fonte **150 W** (piscina), 220 V, disjuntor 10A +
+  DR 30mA, h = 1,50 m, local coberto e ventilado; Smartpool `1JJGglVi17EPjWQsYG1_TG` da piscina
+  pequena = fonte **20 W** (espelho). QDC 92111 e caixas CP (92101–92103) levam proteção e "emendas
+  somente nas caixas, kit estanque IP68".
+- Armadilha paga: apóstrofo em texto de IFC precisa ser dobrado (`''`); `d'água` quebrou a linha e o
+  leitor ficou sem a descrição (`esc()` agora dobra).
+- Ordem completa: R02 → corrigido → ralo lateral → eletrodutos Z → eletrica R03 → ajustes R03.
+
+## Pendências com o projetista (COBRAR a cada sessão)
+
+- **Cotas de altura da R03:** a prancha não dá e foram assumidas: piso da casa de máquinas −95 cm, Z2/Z3
+  sob o piso a −102,5, laje do teto do Z1 a +247, quadro e controlador com base a 1,50 m e 45 cm de
+  altura, caixas CP e eixos dos refletores a −60. **Pedir ao Lucas as cotas reais** (ele pediu para
+  ser cobrado).
+- A prancha lista 21 curvas, 60 m de tubo Ø25 e Z1/Z2/Z3 de 16/20/20 m; o modelo tem 14 curvas, ~47 m
+  e 15,7/17,4/17,0 m. Confirmar se a diferença é folga.
+
 ## O problema que originou o projeto
 
 No R00 o Revit exportou `Pset_FlowSegmentPipeSegment` contendo **apenas `Length`**:
