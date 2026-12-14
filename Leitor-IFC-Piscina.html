@@ -2002,6 +2002,11 @@ const MODELOS = [
     fora: (e) => /tupy/i.test(e.objType || '') || /tupy/i.test(e.familia || '') ||
       /00322800/.test(e.objType || '') || /00322800/.test(e.familia || '')
   }
+,
+  /* Faixa de 12 m do topo do hidro (cotas 74,3 a 86,3 m): os 2 últimos pavimentos, de pé-direito
+     de 10 m. IFC recortado por recortar_ifc.py a partir das peças que tocam a faixa; a rede de
+     incêndio já ficou de fora, então não precisa de `fora`. */
+  { chave: 'hidro-20-21', arquivo: 'modelo-hidro-20-21.json', nome: 'HIDRO COMPATIBILIZAÇÃO 20 E 21' }
 ];
 const MODELO = (() => {
   let q = '';

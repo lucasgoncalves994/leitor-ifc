@@ -594,6 +594,25 @@ saíram** a pedido. Agora são quatro:
   Ao mudar o leitor, republicar a página (`index.html`, `.js`, `modelo.json`, `modelo-hidro.json`
   e o arquivo único).
 
+## HIDRO COMPATIBILIZAÇÃO 20 E 21: faixa de 12 m do topo do hidro (14/12/2026)
+
+Terceiro modelo do seletor (`?modelo=hidro-20-21`, `modelo-hidro-20-21.json`, 10 MB), pedido do
+projetista: os **2 últimos pavimentos** (pé-direito de 10 m) do `hidro`, numa faixa de **12 m a partir do
+topo** (cotas 74,32 a 86,32 m). Abre em ~5 s (o hidro inteiro leva ~16 s): **2.890 elementos,
+1.262.014 triângulos, 965,6 m de tubo**, 4 sistemas, DN 16 a 60; quase tudo no pavimento `20Pav`.
+- **Não é filtro em tempo de execução, é um IFC recortado**: `recortar_ifc.py <ifc> <guids.json> <saida>`
+  tira os elementos que não estão na lista, limpa as relações que os citavam (e as portas) e faz
+  **coleta de lixo** (só fica o que se alcança do IfcProject, das relações e das peças mantidas;
+  IfcStyledItem volta se o item vivo). 1.065.004 → 606.718 entidades, 80,7 → 39,4 MB, 0 referência
+  pendente. Depois `modelo-hidro-20-21.json` = gzip+base64 do IFC (mesmo formato do `modelo.json`).
+- **Regra da lista de GUIDs** (tirada do leitor, com `e.min/max[2]` do `hidro` já sem a rede de incêndio):
+  fica quem tem `zmax ≥ topo − 12` e `zmin ≥ topo − 12 − 3`. A folga de 3 m deixa de fora só **5 peças
+  que atravessam a faixa de baixo para cima**: as **4 prumadas** (tubos que sobem de z = 4,9, 23,5, 41,8
+  e 60,0 até 86,3) e 1 elemento genérico (1,7 a 82,1). Sem isso o visor enquadrava 85 m de altura e a
+  faixa virava um risco. **Elas não aparecem neste modelo**; para ver as prumadas, usar o `hidro`.
+- Topo = maior `zmax` do `hidro` (86,32 m). Se o IFC do hidro mudar, refazer a lista e o recorte.
+- Edições e apontamentos deste modelo ficam à parte (chave `hidro-20-21`).
+
 ## Adicionar projetos ao site (11/12/2026)
 
 Botão **"Adicionar projeto"** no cabeçalho (`#addBtn`): escolhe um `.ifc`, pede o nome, comprime (gzip) e

@@ -1,0 +1,49 @@
+Serving HTTP on 0.0.0.0 port 8777 (http://0.0.0.0:8777/) ...
+127.0.0.1 - - [14/Dec/2026 17:40:31] "GET /index.html?modelo=hidro HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:40:31] "GET /three.min.js HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:40:31] "GET /ifc-core.js HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:40:31] "GET /ifc-build.js HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:40:32] code 404, message File not found
+127.0.0.1 - - [14/Dec/2026 17:40:32] "GET /modelos.json HTTP/1.1" 404 -
+127.0.0.1 - - [14/Dec/2026 17:40:32] "GET /modelo-hidro.json HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:40:32] "GET /sw.js HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:40:32] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:40:32] "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:40:32] "GET /manifest.json HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:40:32] "GET /icone-192.png HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:40:32] "GET /icone-512.png HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:40:32] "GET /icone-mascara-512.png HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:40:32] "GET /apple-touch-icon.png HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:40:32] "GET /favicon.png HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:41:48] "GET /index.html?modelo=hidro-20-21 HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:41:48] "GET /ifc-build.js HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:41:48] "GET /ifc-core.js HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:41:48] "GET /three.min.js HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:41:49] code 404, message File not found
+127.0.0.1 - - [14/Dec/2026 17:41:49] "GET /modelos.json HTTP/1.1" 404 -
+127.0.0.1 - - [14/Dec/2026 17:41:49] "GET /modelo-hidro-20-21.json HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:41:49] "GET /sw.js HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:41:49] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:41:49] "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:41:49] "GET /icone-192.png HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:41:49] "GET /manifest.json HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:41:49] "GET /icone-512.png HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:41:49] "GET /icone-mascara-512.png HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:41:49] "GET /apple-touch-icon.png HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:41:49] "GET /favicon.png HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:42:28] "GET /index.html?modelo=hidro-20-21 HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:42:28] "GET /three.min.js HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:42:28] "GET /ifc-core.js HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:42:28] "GET /ifc-build.js HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:42:28] code 404, message File not found
+127.0.0.1 - - [14/Dec/2026 17:42:28] "GET /modelos.json HTTP/1.1" 404 -
+127.0.0.1 - - [14/Dec/2026 17:42:28] "GET /modelo-hidro-20-21.json HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:42:29] "GET /sw.js HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:42:29] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:42:29] "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:42:29] "GET /manifest.json HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:42:29] "GET /icone-192.png HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:42:29] "GET /icone-512.png HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:42:29] "GET /icone-mascara-512.png HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:42:29] "GET /apple-touch-icon.png HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 17:42:29] "GET /favicon.png HTTP/1.1" 200 -
