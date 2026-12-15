@@ -482,9 +482,7 @@ tbody tr.feito td:nth-child(5){text-decoration:line-through}   /* a coluna do te
 <!-- ============ gaveta de quantitativos ============ -->
 <div class="drawer" id="gaveta">
   <div class="tabs" id="tabs">
-    <button class="tab on" data-pane="resumo">Resumo</button>
-    <button class="tab" data-pane="sistemas">Tubos por sistema</button>
-    <button class="tab" data-pane="elementos">Elementos</button>
+    <button class="tab on" data-pane="elementos">Elementos</button>
     <button class="tab" data-pane="apontamentos">Apontamentos</button>
     <button class="tab" data-pane="conjuntos">Conjuntos</button>
     <span class="spacer"></span>
@@ -496,9 +494,7 @@ tbody tr.feito td:nth-child(5){text-decoration:line-through}   /* a coluna do te
     <button class="btn" id="xlsxBtn" title="Baixa uma planilha com o quantitativo do que está visível no visor">Exportar Excel</button>
   </div>
   <div class="tabwrap">
-    <div class="tabpane on" id="pane-resumo"></div>
-    <div class="tabpane" id="pane-sistemas"></div>
-    <div class="tabpane" id="pane-elementos"></div>
+    <div class="tabpane on" id="pane-elementos"></div>
     <div class="tabpane" id="pane-apontamentos"></div>
     <div class="tabpane" id="pane-conjuntos"></div>
   </div>
@@ -1969,7 +1965,7 @@ const S = {
   focar: true,             // esmaece o resto do modelo quando há seleção
   ocultando: false,        // modo de ocultação ativo (barra com "Finalizar ocultações")
   contorno: true,          // silhueta em cada peça (passo de identificadores + borda na tela)
-  pane: 'resumo',
+  pane: 'elementos',
   busca: '',
   ordem: { col: null, dir: 1 }
 };
@@ -2143,6 +2139,7 @@ async function iniciar() {
 async function montar(texto) {
   const M = await buildIfcModel(texto, progresso);
   if (modeloDoSite) aplicarCorrecoes(M);     // só no modelo publicado, não num IFC aberto à mão
+  anguloPelasPortas(M);
   await progresso(0.97, 'Preparando o visor');
   S.model = M;
   aplicarEdicoesSalvas(M);
@@ -2171,6 +2168,23 @@ async function montar(texto) {
    peça que faltou ser modelada, encostada nas portas de um certo DN da peça
    indicada. A geometria criada é um cilindro simples: serve para ver e contar,
    não veio do IFC (`criado: true`, e a origem do DN aparece como correção). */
+/* ---- Ângulo de joelho/curva pelas portas (15/12/2026) ----
+   Vários joelhos (PEX e CPVC do hidro) não trazem o parâmetro "Cotas.Ângulo". Nesses, o ângulo vem das
+   direções das duas portas: é o ângulo entre os eixos das bocas, sem sinal (acos |d1·d2|), porque cada
+   família aponta a porta para dentro ou para fora (com sinal, metade dos joelhos de 45° saía 135°).
+   Conferido na piscina, onde existe o parâmetro: 154 de 154 batem. Porta paralela (< 10°) não diz nada
+   (família com o eixo da porta mal definido): fica sem ângulo, como manda a regra de não inventar. */
+function anguloPelasPortas(M) {
+  for (const e of M.elements) {
+    if (e.angulo != null || !EH_JOELHO.test(famTipo(e))) continue;
+    const ps = portasDe(M, e);
+    if (ps.length !== 2) continue;
+    const d = Math.abs(ps[0].dir[0] * ps[1].dir[0] + ps[0].dir[1] * ps[1].dir[1] + ps[0].dir[2] * ps[1].dir[2]);
+    const a = Math.round(Math.acos(Math.min(1, d)) * 1800 / Math.PI) / 10;
+    if (a >= 10) { e.angulo = a; e.anguloFonte = 'portas'; }
+  }
+}
+
 function portasDe(M, e) {
   const m = M.ifc, g = M.geo, saida = [];
   for (const p of (m.portsOf.get(e.id) || [])) {
@@ -4435,7 +4449,7 @@ function detalheElemento(p, e, compacto) {
   if (compacto) linhaProp(dl, 'Sistema', e.sistema || e.sistemaClasse);
   linhaProp(dl, 'Categoria', e.categoria);
   if (compacto) linhaProp(dl, 'Família e tipo', famTipo(e));   // fora do compacto o cartão já mostra
-  if (e.angulo != null) linhaProp(dl, 'Ângulo', fmtAng(e.angulo));
+  if (e.angulo != null) linhaProp(dl, 'Ângulo', fmtAng(e.angulo) + (e.anguloFonte === 'portas' ? ' (pela direção das portas)' : ''));
   if (!compacto) linhaProp(dl, 'Classe IFC', e.ifcType);
   if (ehLinear(e) && e.comprimento) linhaProp(dl, 'Comprimento', fmt(e.comprimento, 3) + ' m');
   if (e.parede) linhaProp(dl, 'Parede', fmt(e.parede, 1) + ' mm');
@@ -4577,69 +4591,11 @@ function pill(dn) {
 }
 
 function renderTabs() {
-  const visFiltro = (e) => elementoVisivel(e.i);
-  const Q = quantitativos(S.model, visFiltro);
-  renderResumo(Q);
-  renderSistemas(Q);
   renderElementos();
   rotuloAbaApont();
   mostrarPane(S.pane);
 }
 
-function renderResumo(Q) {
-  const p = $('#pane-resumo'); p.innerHTML = '';
-  const M = S.model;
-  const nTubos = M.elements.filter(e => elementoVisivel(e.i) && ehLinear(e)).length;
-  const nCon = M.elements.filter(e => elementoVisivel(e.i) && e.categoria === 'Conexão').length;
-  const nSis = new Set(M.elements.filter(e => elementoVisivel(e.i)).map(e => e.sistemaClasse)).size;
-
-  const tiles = el('div', 'tiles');
-  const addTile = (t, n, u) => {
-    const d = el('div', 'tile');
-    d.appendChild(el('div', 't', t));
-    const nn = el('div', 'n'); nn.textContent = n;
-    if (u) { const s = el('span', 'u', ' ' + u); nn.appendChild(s); }
-    d.appendChild(nn); tiles.appendChild(d);
-  };
-  addTile('Tubo', fmt(Q.totalM, 2), 'm');
-  addTile('Trechos de tubo', nTubos);
-  addTile('Conexões', nCon);
-  addTile('Sistemas', nSis);
-  addTile('Elementos à vista', Q.nElementos);
-  p.appendChild(tiles);
-
-  p.appendChild(Object.assign(el('p', 'tablehint'),
-    { textContent: 'Clique numa linha para destacar esses tubos no 3D. Comprimentos medidos na geometria do IFC (extrusão de cada trecho) e conferidos contra a propriedade Length do arquivo. Os números acompanham o que está visível no visor.' }));
-
-  const trechosDN = new Map();
-  for (const e of S.model.elements)
-    if (elementoVisivel(e.i) && ehLinear(e)) trechosDN.set(e.dn || 0, (trechosDN.get(e.dn || 0) || 0) + 1);
-  const linhas = Q.porDN.map(r => ({
-    _els: r.ids, _chave: 'dn:' + r.dn, _rotulo: 'Tubo DN ' + r.dn,
-    c: [pill(r.dn), fmt(r.m, 2), trechosDN.get(r.dn) || 0]
-  }));
-  linhas.push({ _tot: 1, c: [{ html: 'Total', txt: 'Total' }, fmt(Q.totalM, 2), nTubos] });
-  p.appendChild(tabela([{ t: 'Diâmetro' }, { t: 'Comprimento (m)', n: 1 }, { t: 'Trechos', n: 1 }], linhas));
-
-  const cabos = cabosDoModelo();
-  if (cabos.length) {
-    p.appendChild(Object.assign(el('h3', 'subtit'), { textContent: 'Cabos elétricos' }));
-    p.appendChild(Object.assign(el('p', 'tablehint'),
-      { textContent: 'O cabo corre dentro do eletroduto e não é desenhado; o comprimento é o do eletroduto vezes o nº de cabos, medido no modelo (sem folga). Os do refletor são o cabo original de cada peça. Clique numa linha para destacar as peças.' }));
-    // dois subtotais, sem total geral: cabo principal (no eletroduto) e cabo original dos refletores são coisas diferentes
-    const lc = [];
-    for (const [ord, rotulo] of [[0, 'Subtotal - cabo principal'], [1, 'Subtotal - cabos dos refletores']]) {
-      const gs = cabos.filter(g => g.ordem === ord);
-      if (!gs.length) continue;
-      for (const g of gs) lc.push({
-        _els: g.ids, _chave: 'cabo:' + g.circuito + ':' + g.tipo, _rotulo: g.tipo + ' · ' + g.circuito,
-        c: [g.tipo, g.circuito, g.pecas, fmt(g.metros, 2)]
-      });
-      lc.push({ _tot: 1, c: [rotulo, '', gs.reduce((t, g) => t + g.pecas, 0), fmt(gs.reduce((t, g) => t + g.metros, 0), 2)] });
-    }
-    p.appendChild(tabela([{ t: 'Cabo' }, { t: 'Circuito' }, { t: 'Peças', n: 1 }, { t: 'Comprimento (m)', n: 1 }], lc));
-  }
-}
 
 /* ---- Cabos elétricos (11/12/2026) ----
    O cabo não é desenhado: corre dentro do eletroduto. Vem de duas propriedades que
@@ -4687,18 +4643,6 @@ const chaveCom = (e) => chaveSem(e) + ' - [Sistema]: ' + e.sistemaClasse;
 
 function ehLinear(e) { return e.categoria === 'Tubo' || e.categoria === 'Eletroduto / calha' || e.categoria === 'Duto'; }
 
-function renderSistemas(Q) {
-  const p = $('#pane-sistemas'); p.innerHTML = '';
-  p.appendChild(Object.assign(el('p', 'tablehint'),
-    { textContent: 'Clique numa linha para destacar esses trechos no 3D. O sistema vem do IfcSystem a que o Revit vinculou cada trecho; a bitola, do perfil circular da geometria.' }));
-  const linhas = Q.porSistemaDN.map(r => ({
-    _els: r.ids, _chave: 'sis:' + r.sistema + ':' + r.dn,
-    _rotulo: r.sistema + ' · DN ' + r.dn,
-    c: [r.sistema, pill(r.dn), r.tipo, fmt(r.m, 2), r.n]
-  }));
-  linhas.push({ _tot: 1, c: ['Total', '', '', fmt(Q.totalM, 2), Q.porSistemaDN.reduce((s, r) => s + r.n, 0)] });
-  p.appendChild(tabela([{ t: 'Sistema' }, { t: 'Diâmetro' }, { t: 'Tipo de tubo' }, { t: 'Comprimento (m)', n: 1 }, { t: 'Trechos', n: 1 }], linhas));
-}
 
 function renderElementos() {
   const p = $('#pane-elementos');
@@ -4717,6 +4661,31 @@ function renderElementos() {
   p.appendChild(barra);
   p.appendChild(el('div')).id = 'elTable';
   renderCorpoElementos();
+  renderCabos(p);
+}
+
+function renderCabos(p) {
+  // a tabela de cabos fica abaixo da de elementos; o botão Copiar continua levando a de elementos
+  const guardada = tabelaAtual;
+  const cabos = cabosDoModelo();
+  if (cabos.length) {
+    p.appendChild(Object.assign(el('h3', 'subtit'), { textContent: 'Cabos elétricos' }));
+    p.appendChild(Object.assign(el('p', 'tablehint'),
+      { textContent: 'O cabo corre dentro do eletroduto e não é desenhado; o comprimento é o do eletroduto vezes o nº de cabos, medido no modelo (sem folga). Os do refletor são o cabo original de cada peça. Clique numa linha para destacar as peças.' }));
+    // dois subtotais, sem total geral: cabo principal (no eletroduto) e cabo original dos refletores são coisas diferentes
+    const lc = [];
+    for (const [ord, rotulo] of [[0, 'Subtotal - cabo principal'], [1, 'Subtotal - cabos dos refletores']]) {
+      const gs = cabos.filter(g => g.ordem === ord);
+      if (!gs.length) continue;
+      for (const g of gs) lc.push({
+        _els: g.ids, _chave: 'cabo:' + g.circuito + ':' + g.tipo, _rotulo: g.tipo + ' · ' + g.circuito,
+        c: [g.tipo, g.circuito, g.pecas, fmt(g.metros, 2)]
+      });
+      lc.push({ _tot: 1, c: [rotulo, '', gs.reduce((t, g) => t + g.pecas, 0), fmt(gs.reduce((t, g) => t + g.metros, 0), 2)] });
+    }
+    p.appendChild(tabela([{ t: 'Cabo' }, { t: 'Circuito' }, { t: 'Peças', n: 1 }, { t: 'Comprimento (m)', n: 1 }], lc));
+  }
+  tabelaAtual = guardada;
 }
 
 function renderCorpoElementos() {
@@ -4765,14 +4734,12 @@ function marcarLinha() {
 }
 
 function mostrarPane(id) {
-  if (!document.getElementById('pane-' + id)) id = 'resumo';   // aba que não existe mais (ex.: "Peças" de antes)
+  if (!document.getElementById('pane-' + id)) id = 'elementos';   // aba que não existe mais (Resumo, Peças...)
   S.pane = id;
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.pane === id));
   document.querySelectorAll('.tabpane').forEach(x => x.classList.toggle('on', x.id === 'pane-' + id));
   // o botão Copiar sempre leva a tabela da aba aberta
-  const fn = { resumo: renderResumo, sistemas: renderSistemas };
-  if (fn[id]) fn[id](quantitativos(S.model, (e) => elementoVisivel(e.i)));
-  else if (id === 'apontamentos') renderApontamentos();
+  if (id === 'apontamentos') renderApontamentos();
   else if (id === 'conjuntos') renderConjuntos();
   else renderCorpoElementos();
   marcarLinha();
