@@ -297,6 +297,14 @@ Z2 20,00 m e Z3 20,00 m**, e o cabo principal fecha em **76,00 m** (16 + 2×20 +
 deixar a geometria e lançar a diferença como sobra no QDC; ele escolheu esticar). Tubo da piscina: 412,76 m.
 O comprimento de cabo agora é gravado com 3 casas (com 2, a soma por trecho dava 40,01 e 20,01).
 
+## Refletor + cabo como um insumo só nas peças (15/12/2026)
+
+`gerar_ifc_refletor_cabo_r03.py` (para se "(mesmo item)" já existe) reescreve o Name e o **ObjectType** dos 10
+refletores (de onde o leitor tira família e tipo) e as propriedades "Família e tipo" e "Descrição do Material":
+família **"Refletor LED RGB 10W 12V p/ 25mm + cabo de 10 m (mesmo item)"** (20 m no 93207), tipo "RGB 10W". Com o
+cabo na família, a chave do Excel e a aba Elementos separam o refletor de 10 m do de 20 m (RESUMO - POR ELEMENTO:
+duas linhas). Ordem completa: ... → ajustes R03 → cotas → proteção → refletor+cabo.
+
 ## Pendências com o projetista (COBRAR a cada sessão)
 
 - **Cotas de altura da R03** (o Lucas pediu para ser cobrado; vai passando uma a uma). **Já informadas:** pé-direito
