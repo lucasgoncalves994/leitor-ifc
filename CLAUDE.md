@@ -305,6 +305,14 @@ família **"Refletor LED RGB 10W 12V p/ 25mm + cabo de 10 m (mesmo item)"** (20 
 cabo na família, a chave do Excel e a aba Elementos separam o refletor de 10 m do de 20 m (RESUMO - POR ELEMENTO:
 duas linhas). Ordem completa: ... → ajustes R03 → cotas → proteção → refletor+cabo.
 
+## Resumos do Excel dentro do site (15/12/2026)
+
+Abas **"Resumo por elemento"** e **"Resumo por sistema"** (`renderResumoChave(pane, chaveSem|chaveCom)`), logo
+depois de Elementos: as mesmas tabelas das abas RESUMO - POR ELEMENTO e RESUMO - POR SISTEMA do Excel (mesma
+chave, mesma ordem pt-BR, contagem e metros só de lineares), mas **só do que está visível** e com linha clicável.
+Conferido contra o Excel exportado da piscina: 45 e 90 linhas, 0 diferença de nome ou contagem; total 655 peças,
+412,76 m. Abas hoje: Elementos, Resumo por elemento, Resumo por sistema, Apontamentos, Conjuntos.
+
 ## Pendências com o projetista (COBRAR a cada sessão)
 
 - **Cotas de altura da R03** (o Lucas pediu para ser cobrado; vai passando uma a uma). **Já informadas:** pé-direito

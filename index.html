@@ -496,6 +496,8 @@ tbody tr.feito td:nth-child(5){text-decoration:line-through}   /* a coluna do te
 <div class="drawer" id="gaveta">
   <div class="tabs" id="tabs">
     <button class="tab on" data-pane="elementos">Elementos</button>
+    <button class="tab" data-pane="res-elemento">Resumo por elemento</button>
+    <button class="tab" data-pane="res-sistema">Resumo por sistema</button>
     <button class="tab" data-pane="apontamentos">Apontamentos</button>
     <button class="tab" data-pane="conjuntos">Conjuntos</button>
     <span class="spacer"></span>
@@ -508,6 +510,8 @@ tbody tr.feito td:nth-child(5){text-decoration:line-through}   /* a coluna do te
   </div>
   <div class="tabwrap">
     <div class="tabpane on" id="pane-elementos"></div>
+    <div class="tabpane" id="pane-res-elemento"></div>
+    <div class="tabpane" id="pane-res-sistema"></div>
     <div class="tabpane" id="pane-apontamentos"></div>
     <div class="tabpane" id="pane-conjuntos"></div>
   </div>
@@ -3291,6 +3295,32 @@ function renderElementos() {
   renderCabos(p);
 }
 
+/* ---- Resumos por chave: as abas RESUMO - POR ELEMENTO e POR SISTEMA do Excel, dentro do site (15/12/2026) ----
+   Mesma chave (chaveSem / chaveCom), mesma ordem (alfabética pt-BR), mesma conta: contagem de peças e metros
+   só dos lineares (tubo, eletroduto, duto). Só o que está visível no visor; linha clicável destaca as peças. */
+function renderResumoChave(pane, chave) {
+  const p = $('#pane-' + pane);
+  if (!p) return;
+  p.innerHTML = '';
+  const grupos = new Map();
+  for (const e of S.model.elements) {
+    if (!elementoVisivel(e.i)) continue;
+    const k = chave(e), g = grupos.get(k) || { n: 0, m: 0, ids: [] };
+    g.n++; g.ids.push(e.i);
+    if (ehLinear(e) && e.comprimento) g.m += e.comprimento;
+    grupos.set(k, g);
+  }
+  const lista = [...grupos].sort((x, y) => x[0].localeCompare(y[0], 'pt-BR'));
+  p.appendChild(Object.assign(el('p', 'tablehint'), { textContent:
+    (pane === 'res-sistema' ? 'Uma linha por família, bitola e sistema' : 'Uma linha por família e bitola (sem separar o sistema)') +
+    ', como a aba ' + (pane === 'res-sistema' ? '"RESUMO - POR SISTEMA"' : '"RESUMO - POR ELEMENTO"') + ' do Excel. ' +
+    'O comprimento só existe para tubo e eletroduto. Acompanha o que está visível no visor; clique numa linha para destacar as peças.' }));
+  const linhas = lista.map(([k, g]) => ({ _els: g.ids, _chave: pane + ':' + k, _rotulo: k, c: [k, g.n, g.m > 0 ? fmt(g.m, 2) : ''] }));
+  const tot = lista.reduce((t, [, g]) => ({ n: t.n + g.n, m: t.m + g.m }), { n: 0, m: 0 });
+  linhas.push({ _tot: 1, c: ['Total', tot.n, fmt(tot.m, 2)] });
+  p.appendChild(tabela([{ t: 'Elemento' }, { t: 'Contagem', n: 1 }, { t: 'Comprimento (m)', n: 1 }], linhas));
+}
+
 function renderCabos(p) {
   // a tabela de cabos fica abaixo da de elementos; o botão Copiar continua levando a de elementos
   const guardada = tabelaAtual;
@@ -3367,7 +3397,9 @@ function mostrarPane(id) {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.pane === id));
   document.querySelectorAll('.tabpane').forEach(x => x.classList.toggle('on', x.id === 'pane-' + id));
   // o botão Copiar sempre leva a tabela da aba aberta
-  if (id === 'apontamentos') renderApontamentos();
+  if (id === 'res-elemento') renderResumoChave('res-elemento', chaveSem);
+  else if (id === 'res-sistema') renderResumoChave('res-sistema', chaveCom);
+  else if (id === 'apontamentos') renderApontamentos();
   else if (id === 'conjuntos') renderConjuntos();
   else renderCorpoElementos();
   marcarLinha();
