@@ -2212,7 +2212,50 @@ const nomeEl = (e) => e.nomeEd || e.tipo || e.familia;
    Desde 15/12/2026 o nome editado à mão É adotado no lugar (pedido do projetista): vale para o cartão, as três
    abas, os resumos e o Excel, sem a nota "nome editado". "Voltar ao do IFC" devolve o Família:Tipo original. */
 const famTipoIfc = (e) => e.objType || [e.familia, e.tipo].filter(Boolean).join(':');
-const famTipo = (e) => e.nomeEd || famTipoIfc(e);
+/* Nome de exibição limpo (15/12/2026, pedido do projetista: "muitas vezes aparece repetição").
+   O Revit repete a família no tipo ("Bomba Veico PRO:Veico PRO 1,75 CV", "Smartpool Tholz:Smartpool Tholz",
+   "PVC Marrom Soldável_Joelho 45°_90°:Joelho") ou põe um tipo que não diz nada ("Standard", "var.").
+   Regras, nesta ordem: limpa a família ("_" vira " - ", "45°_90°" vira "45°/90°", CamelCase da Amanco Wavin
+   ganha espaços); família genérica ("Tipos de tubos") → só o tipo; tipo genérico → só a família; tipo igual
+   ou contido na família → só a família; família contida no tipo → só o tipo; fim da família igual ao começo
+   do tipo → emenda sem repetir; começo igual (2+ palavras) → a sobra do tipo vai entre parênteses; senão
+   "família: tipo". Comparação sem acento e sem caixa. O nome cru do Revit continua em famTipoIfc. */
+const TIPO_VAZIO = /^(standard|padr[ãa]o|default|var\.?|error_load type catalog|)$/i;
+const FAMILIA_VAZIA = /^(tipos? de tubos?|pipe types?|tipos? de eletrodutos?)$/i;
+const semAcento = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+function limparFamilia(f) {
+  let x = String(f || '');
+  // "AmancoWavin_ConexõesdeTubos_PEXJoelhoFêmea": prefixo vira a marca e o CamelCase ganha espaços.
+  // Só nessa família: em "AstralPool" ou "DocolBase" o CamelCase é o nome da marca e fica como está.
+  const amanco = /^AmancoWavin_ConexõesdeTubos_/i.test(x);
+  if (amanco) {
+    x = x.replace(/^AmancoWavin_ConexõesdeTubos_/i, '')
+      .replace(/CPVCx/g, 'CPVC x ')
+      .replace(/([a-zà-ÿ]{3,})(de|com)(?=[A-ZÀ-Þ])/g, '$1 $2 ')            // "Registrode" / "Joelhocom"
+      .replace(/([a-zà-ÿ])([A-ZÀ-Þ(])/g, '$1 $2').replace(/([A-ZÀ-Þ]{2,})([A-ZÀ-Þ][a-zà-ÿ])/g, '$1 $2');
+    x = 'Amanco Wavin - ' + x;
+  }
+  return x.replace(/^Familia\s+/i, '')
+    .replace(/(\d+)\s*°?\s*_\s*(\d+)\s*°/g, '$1°/$2°').replace(/\b45_90\b/g, '45/90')
+    .replace(/\s*_\s*/g, ' - ')
+    .replace(/\s+/g, ' ').trim();
+}
+function nomeLimpo(familia, tipo) {
+  const f = limparFamilia(familia), t = String(tipo || '').trim();
+  if (!f || FAMILIA_VAZIA.test(f)) return t || f;
+  if (TIPO_VAZIO.test(t)) return f;
+  const nf = semAcento(f), nt = semAcento(t);
+  if (nf === nt || nf.includes(nt)) return f;
+  if (nt.includes(nf)) return t;
+  const pf = f.split(' '), pt = t.split(' ');
+  for (let k = Math.min(pf.length, pt.length - 1); k >= 1; k--)        // fim da família = começo do tipo
+    if (semAcento(pf.slice(-k).join(' ')) === semAcento(pt.slice(0, k).join(' '))) return f + ' ' + pt.slice(k).join(' ');
+  let c = 0;
+  while (c < pf.length && c < pt.length - 1 && semAcento(pf[c]) === semAcento(pt[c])) c++;
+  if (c >= 2) return f + ' (' + pt.slice(c).join(' ') + ')';
+  return f + ': ' + t;
+}
+const famTipo = (e) => e.nomeEd || (e.objType && !e.familia && !e.tipo ? e.objType : nomeLimpo(e.familia, e.tipo));
 /* Como a peça se identifica numa lista, sem ruído. O Revit enche os dois lados
    com rótulos que não dizem nada: nas conexões o tipo é "Standard" (quem
    identifica é a família), nos tubos a família é "Tipos de tubos" (quem

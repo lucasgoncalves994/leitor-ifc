@@ -362,6 +362,19 @@ também passa a devolver só o nome editado. "Voltar ao do IFC" (`{ nome: null }
 mantém a coluna "Nome editado" como registro. Isto **reverte** a decisão de 01/12/2026 de não mostrar o apelido
 sob o rótulo "Tipo".
 
+## Família:Tipo sem repetição (15/12/2026)
+
+`famTipo(e)` não devolve mais o ObjectType cru: passa por **`nomeLimpo(familia, tipo)`** (o cru fica em
+`famTipoIfc`). Regras, em ordem: `limparFamilia` ("_" → " - ", "45°_90°" → "45°/90°", "Familia " sai do começo;
+só na família **AmancoWavin_ConexõesdeTubos_** o CamelCase ganha espaços e "de"/"com" grudados se separam — em
+"AstralPool"/"DocolBase" o CamelCase é marca e fica); família genérica ("Tipos de tubos") → só o tipo; tipo
+genérico ("Standard", "var.", "ERROR_LOAD TYPE CATALOG") → só a família; tipo igual/contido na família → só a
+família; família contida no tipo → só o tipo; fim da família = começo do tipo → emenda ("Bomba Veico PRO:Veico PRO
+1,75 CV" → "Bomba Veico PRO 1,75 CV"); 2+ palavras iniciais iguais → sobra entre parênteses ("Dreno de fundo 10-50
+- SODRAMAR (fundo/parede)"); senão "família: tipo". Comparação sem acento e sem caixa. Vale em todo lugar que usa
+`famTipo` (cartão, abas, resumos, Excel). Conferido com as 91 combinações da piscina e do HIDRO 20 E 21; Excel
+recalculado no LibreOffice sem diferença.
+
 ## Pendências com o projetista (COBRAR a cada sessão)
 
 - **Cotas de altura da R03** (o Lucas pediu para ser cobrado; vai passando uma a uma). **Já informadas:** pé-direito
