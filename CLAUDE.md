@@ -237,7 +237,9 @@ com mensagem se `Cabos (prancha R03)` já existe) só mexe em **propriedades e n
 está **visível**. Aparece como tabela **"Cabos elétricos"** no fim da aba Resumo (linha clicável: destaca as
 peças) e como aba **"Cabos"** no Excel (só quando o modelo traz cabos). Dois subtotais, sem total geral
 (cabo principal e cabo do refletor são coisas diferentes): **cabo principal PP 4x2,5mm² 67,44 m**
-(Z1 15,68 · Z2 34,71 com 2 cabos · Z3 17,05) e **cabos originais dos refletores 110 m** (9 × 10 m e 1 × 20 m).
+(Z1 15,68 · Z2 34,71 com 2 cabos · Z3 17,05) e **cabos originais dos refletores 110 m** (9 × 10 m e 1 × 20 m). Desde 15/12/2026 essas linhas dizem
+"Refletor LED RGB 10W 12V p/ 25mm + cabo de 10 m (vêm juntos, mesmo item)" e o subtotal "refletores com cabo
+incluso": o refletor vem de fábrica com o cabo, é um insumo só (pedido do projetista). Coluna "Item".
 **Medido no modelo, sem folga** (escolha do projetista; a prancha lista 76 m). Os cabos **não entram** nos
 metros de tubo. Piscina: continua 653 elementos e 406,83 m de tubo.
 
