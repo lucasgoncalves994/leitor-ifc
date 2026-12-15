@@ -350,6 +350,16 @@ por `Família:Tipo`** (`famTipo(e)`, o ObjectType do Revit): saíram as colunas 
   (categoria); os RESUMOs usam A, G, D, B e E. Recalculado no LibreOffice: 0 diferença (fora a vírgula do 59,9º).
 - `nomeCurto` só sobrevive dentro de `angTxt` (para saber se é joelho/curva).
 
+## Nome editado é adotado no lugar (15/12/2026)
+
+A pedido do projetista, o nome editado à mão **substitui** o Família:Tipo em tudo: `famTipo(e)` devolve `e.nomeEd`
+quando existe (o original fica em `famTipoIfc(e)`). Vale para o cartão "Tipo" do painel (a nota "nome editado: …"
+saiu), as abas Elementos e Resumos, o Excel (Família:Tipo e agrupamento) e `rotuloPeca` (Apontamentos), que
+também passa a devolver só o nome editado. "Voltar ao do IFC" (`{ nome: null }`) devolve o Família:Tipo original.
+`anguloPelasPortas` e `nomeCurto` usam `famTipoIfc` (o nome do Revit, que é o que diz se é joelho). O Excel
+mantém a coluna "Nome editado" como registro. Isto **reverte** a decisão de 01/12/2026 de não mostrar o apelido
+sob o rótulo "Tipo".
+
 ## Pendências com o projetista (COBRAR a cada sessão)
 
 - **Cotas de altura da R03** (o Lucas pediu para ser cobrado; vai passando uma a uma). **Já informadas:** pé-direito

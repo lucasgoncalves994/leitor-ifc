@@ -2191,7 +2191,7 @@ async function montar(texto) {
    (família com o eixo da porta mal definido): fica sem ângulo, como manda a regra de não inventar. */
 function anguloPelasPortas(M) {
   for (const e of M.elements) {
-    if (e.angulo != null || !EH_JOELHO.test(famTipo(e))) continue;
+    if (e.angulo != null || !EH_JOELHO.test(famTipoIfc(e))) continue;
     const ps = portasDe(M, e);
     if (ps.length !== 2) continue;
     const d = Math.abs(ps[0].dir[0] * ps[1].dir[0] + ps[0].dir[1] * ps[1].dir[1] + ps[0].dir[2] * ps[1].dir[2]);
@@ -3581,8 +3581,11 @@ try { edicoes = JSON.parse(localStorage.getItem(EDIC_KEY) || '{}') || {}; } catc
 const salvarEdicoes = () => { try { localStorage.setItem(EDIC_KEY, JSON.stringify(edicoes)); } catch (err) { } agendarEnvio(); };
 const nomeEl = (e) => e.nomeEd || e.tipo || e.familia;
 /* "Família:Tipo" como o Revit exporta em ObjectType — é o que identifica a peça
-   quando o nome foi editado à mão, já que `tipo` sozinho costuma ser "Standard". */
-const famTipo = (e) => e.objType || [e.familia, e.tipo].filter(Boolean).join(':');
+   quando o nome foi editado à mão, já que `tipo` sozinho costuma ser "Standard".
+   Desde 15/12/2026 o nome editado à mão É adotado no lugar (pedido do projetista): vale para o cartão, as três
+   abas, os resumos e o Excel, sem a nota "nome editado". "Voltar ao do IFC" devolve o Família:Tipo original. */
+const famTipoIfc = (e) => e.objType || [e.familia, e.tipo].filter(Boolean).join(':');
+const famTipo = (e) => e.nomeEd || famTipoIfc(e);
 /* Como a peça se identifica numa lista, sem ruído. O Revit enche os dois lados
    com rótulos que não dizem nada: nas conexões o tipo é "Standard" (quem
    identifica é a família), nos tubos a família é "Tipos de tubos" (quem
@@ -3609,7 +3612,7 @@ const rotuloPeca = (e) => {
   if (f && !GENERICO.test(f)) partes.push(f);
   if (t && !GENERICO.test(t) && t !== f) partes.push(t);
   const base = comAngulo(partes.join(' · ') || famTipo(e) || e.categoria || '', e);
-  return base + (e.nomeEd ? ' · ' + e.nomeEd : '');
+  return e.nomeEd || base;
 };
 
 function aplicarEdicao(e) {
@@ -4448,7 +4451,6 @@ function detalheElemento(p, e, compacto) {
        "VRP - 03" é apelido, não tipo, e a família sumia justamente aí. O nome
        editado passou para a nota, que é onde ele não se confunde com o dado do IFC. */
     kp2.appendChild(el('div', 'v', famTipo(e) || nomeEl(e) || '—'));
-    if (e.nomeEd) kp2.appendChild(el('div', 'src', 'nome editado: ' + e.nomeEd));
     kps.appendChild(kp2);
 
     // 3. sistema
@@ -4687,7 +4689,7 @@ function cabosDoModelo() {
    colchetes só indicavam as COLUNAS que queria: as chaves saíram e os resumos são Família | Ângulo | Bitola | Sistema. */
 const nomeCurto = (e) => {
   const f = (e.familia || '').trim(), t = (e.tipo || '').trim();
-  const base = (f && !GENERICO.test(f)) ? f : (t && !GENERICO.test(t) ? t : (famTipo(e) || e.categoria || ''));
+  const base = (f && !GENERICO.test(f)) ? f : (t && !GENERICO.test(t) ? t : (famTipoIfc(e) || e.categoria || ''));
   return base.replace(/[\s-]*\bMEP\b\s*-.*$/i, '').replace(/[\s-]+$/, '').trim();
 };
 // só joelho/curva: num tê o 90° é a derivação e viraria ruído na chave (como em rotuloPeca)
