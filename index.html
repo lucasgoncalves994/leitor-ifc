@@ -3317,7 +3317,7 @@ const angTxt = (e) => (e.angulo == null || !EH_JOELHO.test(nomeCurto(e))) ? '' :
 function agruparResumo(els, comSistema) {
   const mapa = new Map();
   for (const e of els) {
-    const g0 = { familia: nomeCurto(e), angulo: angTxt(e), bitola: bitolaEl(e), sistema: comSistema ? e.sistemaClasse : '' };
+    const g0 = { familia: famTipo(e), angulo: angTxt(e), bitola: bitolaEl(e), sistema: comSistema ? e.sistemaClasse : '' };
     const k = [g0.familia, g0.angulo, g0.bitola, g0.sistema].join('\u0001');
     const g = mapa.get(k) || Object.assign(g0, { n: 0, m: 0, ids: [] });
     g.n++; g.ids.push(e.i);
@@ -3371,7 +3371,7 @@ function renderResumoChave(pane, comSistema) {
   }));
   const tot = grupos.reduce((t, g) => ({ n: t.n + g.n, m: t.m + g.m }), { n: 0, m: 0 });
   linhas.push({ _tot: 1, c: ['Total', '', ''].concat(comSistema ? [''] : [], [tot.n, fmt(tot.m, 2)]) });
-  p.appendChild(tabela([{ t: 'Família' }, { t: 'Ângulo' }, { t: 'Bitola (mm)' }].concat(comSistema ? [{ t: 'Sistema' }] : [],
+  p.appendChild(tabela([{ t: 'Família:Tipo' }, { t: 'Ângulo' }, { t: 'Bitola (mm)' }].concat(comSistema ? [{ t: 'Sistema' }] : [],
     [{ t: 'Contagem', n: 1 }, { t: 'Comprimento (m)', n: 1 }]), linhas, { chave: pane }));
 }
 
@@ -3409,23 +3409,23 @@ function renderCorpoElementos() {
     return (e.objType + ' ' + (e.nomeEd || '') + ' ' + e.sistemaClasse + ' ' + e.categoria + ' ' + e.tag +
       ' DN' + e.dn + ' ' + e.dn + ' ' + e.pavimento + ' ' + e.material + ' ' + e.fabricante + ' ' +
       (e.marca || '') + ' ' + (e.comentarios || '') + ' ' + (e.nomeSistema || '') + ' ' + (e.descricao || '') +
-      ' ' + (e.angulo != null ? fmtAng(e.angulo) : '') + ' ' + nomeCurto(e))
+      ' ' + (e.angulo != null ? fmtAng(e.angulo) : '') + ' ' + famTipo(e))
       .toLowerCase().includes(q);
   });
   const corte = els.slice(0, 600);
   const cnt = $('#elCount');
   if (cnt) cnt.textContent = els.length + ' elementos' + (els.length > 600 ? ' — mostrando os 600 primeiros' : '');
-  // as mesmas colunas A-K da aba Elementos do Excel (pedido do projetista, 15/12/2026)
+  // mesmas colunas da aba Elementos do Excel; a peça se identifica só por "Família:Tipo" (pedido de 15/12/2026)
   const linhas = corte.map(e => {
     const ang = angTxt(e);
     return {
       _el: e.i,
-      c: [(e.editado ? '✎ ' : '') + (abertosDe(e) ? '💬' + abertosDe(e) + ' ' : '') + nomeCurto(e), e.tipo || '', famTipo(e),
+      c: [(e.editado ? '✎ ' : '') + (abertosDe(e) ? '💬' + abertosDe(e) + ' ' : '') + famTipo(e),
         e.sistemaClasse, pill(e.dn), bitolaEl(e), ang, ehLinear(e) && e.comprimento ? fmt(e.comprimento, 3) : '', e.tag]
     };
   });
   alvo.innerHTML = '';
-  alvo.appendChild(tabela([{ t: 'Família' }, { t: 'Tipo' }, { t: 'Família:Tipo' }, { t: 'Sistema' }, { t: 'DN' }, { t: 'Bitola (mm)' },
+  alvo.appendChild(tabela([{ t: 'Família:Tipo' }, { t: 'Sistema' }, { t: 'DN' }, { t: 'Bitola (mm)' },
     { t: 'Ângulo' }, { t: 'Comprimento (m)', n: 1 }, { t: 'ID no Revit', n: 1 }], linhas, { chave: 'elementos' }));
   marcarLinha();
 }
@@ -4039,16 +4039,16 @@ function exportarQuantitativoXlsx() {
   // A = nome curto (tubo: o tipo; conexão: a família sem o "MEP - fabricante" do fim)
   // as "chaves" ([Família]: ... - [Bitola]: ...) eram só a explicação do projetista de quais colunas ele queria:
   // saíram em 15/12/2026; os resumos agrupam por Família, Ângulo, Bitola e Sistema, cada um na sua coluna
-  const colsEl = ['Família', 'Tipo', 'Família:Tipo', 'Sistema', 'DN (mm)', 'Bitola (mm)', 'Comprimento (m)',
+  const colsEl = ['Família:Tipo', 'Sistema', 'DN (mm)', 'Bitola (mm)', 'Comprimento (m)',
     'Ângulo (°)', 'Ângulo (texto)',
     'Nº', 'GUID', 'Categoria', 'Descrição do material', 'Nome editado', 'Marca', 'Pavimento', 'Material', 'Origem do DN', 'ID no Revit'];
   const lEl = [colsEl.map(t => T(t, XS.cab))];
   for (const e of els) {
     const r = lEl.length + 1, ang = angTxt(e);
-    lEl.push([T(nomeCurto(e)), T(e.tipo), T(e.objType), T(e.sistemaClasse),
+    lEl.push([T(famTipo(e)), T(e.sistemaClasse),
       T(e.dn || null, XS.int), T(bitolaEl(e)), T(ehLinear(e) && e.comprimento ? e.comprimento : null, XS.n3),
       T(e.angulo == null ? null : e.angulo, estAng(e.angulo)),
-      ang ? { v: ang, s: XS.txt, f: 'H' + r + '&"º"' } : null,
+      ang ? { v: ang, s: XS.txt, f: 'F' + r + '&"º"' } : null,
       T(e.i + 1, XS.int), T(e.guid), T(e.categoria), T(e.descricao || null), T(e.nomeEd || null), T(e.marca || null),
       T(e.pavimento || null), T(e.material || null), T(e.dnFonte === 'manual' ? 'editado' : (e.dnFonte || null)), T(e.tag || null)]);
   }
@@ -4068,10 +4068,10 @@ function exportarQuantitativoXlsx() {
   let r0 = lRes.length + 1;
   for (const x of Q.porDN) {
     const r = lRes.length + 1, t = tubos(e => (e.dn || 0) === x.dn);
-    const crit = '(' + R('E') + '=A' + r + ')';
+    const crit = '(' + R('C') + '=A' + r + ')';
     lRes.push([T(x.dn || '—', XS.int),
-      { v: x.m, s: XS.n2, f: 'SUMPRODUCT(ISNUMBER(' + R('G') + ')*' + crit + ',' + R('G') + ')' },
-      { v: t.length, s: XS.int, f: 'SUMPRODUCT(ISNUMBER(' + R('G') + ')*' + crit + ')' }]);
+      { v: x.m, s: XS.n2, f: 'SUMPRODUCT(ISNUMBER(' + R('E') + ')*' + crit + ',' + R('E') + ')' },
+      { v: t.length, s: XS.int, f: 'SUMPRODUCT(ISNUMBER(' + R('E') + ')*' + crit + ')' }]);
   }
   let rt = lRes.length + 1;
   lRes.push([T('Total', XS.totTxt), { v: Q.totalM, s: XS.totN2, f: 'SUM(B' + r0 + ':B' + (rt - 1) + ')' },
@@ -4081,7 +4081,7 @@ function exportarQuantitativoXlsx() {
   r0 = lRes.length + 1;
   for (const c of cats) {
     const r = lRes.length + 1;
-    lRes.push([T(c), { v: els.filter(e => e.categoria === c).length, s: XS.int, f: 'COUNTIF(' + R('L') + ',A' + r + ')' }]);
+    lRes.push([T(c), { v: els.filter(e => e.categoria === c).length, s: XS.int, f: 'COUNTIF(' + R('J') + ',A' + r + ')' }]);
   }
   rt = lRes.length + 1;
   lRes.push([T('Total', XS.totTxt), { v: els.filter(e => !ehLinear(e)).length, s: XS.totInt, f: 'SUM(B' + r0 + ':B' + (rt - 1) + ')' }]);
@@ -4092,14 +4092,14 @@ function exportarQuantitativoXlsx() {
   // (as chaves são fixas; Contagem e Comprimento são fórmulas sobre as colunas I e H de Elementos)
   const resumoPor = (comSistema) => {
     const grupos = agruparResumo(els, comSistema);
-    const cab = ['Família', 'Ângulo', 'Bitola (mm)'].concat(comSistema ? ['Sistema'] : [], ['Contagem', 'Comprimento (m)']);
+    const cab = ['Família:Tipo', 'Ângulo', 'Bitola (mm)'].concat(comSistema ? ['Sistema'] : [], ['Contagem', 'Comprimento (m)']);
     const out = [cab.map(t => T(t, XS.cab))];
     const cN = comSistema ? 'E' : 'D', cM = comSistema ? 'F' : 'E';
     for (const g of grupos) {
       const r = out.length + 1;
-      const crit = '(' + R('A') + '=A' + r + ')*(' + R('I') + '=B' + r + ')*(' + R('F') + '=C' + r + ')' +
-        (comSistema ? '*(' + R('D') + '=D' + r + ')' : '');
-      const soma = 'SUMPRODUCT(' + crit + '*ISNUMBER(' + R('G') + '),' + R('G') + ')';
+      const crit = '(' + R('A') + '=A' + r + ')*(' + R('G') + '=B' + r + ')*(' + R('D') + '=C' + r + ')' +
+        (comSistema ? '*(' + R('B') + '=D' + r + ')' : '');
+      const soma = 'SUMPRODUCT(' + crit + '*ISNUMBER(' + R('E') + '),' + R('E') + ')';
       out.push([T(g.familia), T(g.angulo || null), T(g.bitola)].concat(comSistema ? [T(g.sistema)] : [], [
         { v: g.n, s: XS.int, f: 'SUMPRODUCT(' + crit + ')' },
         { v: g.m > 0 ? g.m : '', s: XS.n2, f: 'IF(' + soma + '>0,' + soma + ',"")' }]));
@@ -4130,9 +4130,9 @@ function exportarQuantitativoXlsx() {
   }
   const blob = montarXlsx([
     { nome: 'Resumo', xml: planilhaXml(lRes, [26, 18, 14], false) },
-    { nome: 'RESUMO - POR ELEMENTO', xml: planilhaXml(resumoPor(false), [60, 9, 12, 11, 16], true) },
-    { nome: 'RESUMO - POR SISTEMA', xml: planilhaXml(resumoPor(true), [60, 9, 12, 32, 11, 16], true) },
-    { nome: 'Elementos', xml: planilhaXml(lEl, [34, 28, 48, 24, 9, 11, 14, 10, 10, 6, 24, 20, 60, 24, 9, 18, 28, 12, 12], true) }
+    { nome: 'RESUMO - POR ELEMENTO', xml: planilhaXml(resumoPor(false), [70, 9, 12, 11, 16], true) },
+    { nome: 'RESUMO - POR SISTEMA', xml: planilhaXml(resumoPor(true), [70, 9, 12, 32, 11, 16], true) },
+    { nome: 'Elementos', xml: planilhaXml(lEl, [60, 24, 9, 11, 14, 10, 10, 6, 24, 20, 60, 24, 9, 18, 28, 12, 12], true) }
   ].concat(abasCabos));
   const base = (nome || 'modelo').replace(/\.ifc$/i, '').replace(/[^\w\-]+/g, '_');
   baixarArquivo('Quantitativo-' + base + '.xlsx', blob);

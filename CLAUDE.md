@@ -337,6 +337,17 @@ redundantes, porque o refletor já aparece como peça "refletor + cabo (mesmo it
 só o cabo PP 4x2,5mm² por circuito e "Total - cabo principal" (76,00 m). `cabosDoModelo` não lê mais o
 "Cabo original do refletor" (a propriedade continua no IFC e no painel da peça).
 
+## Só "Família:Tipo" para identificar a peça (15/12/2026)
+
+Nas três abas (Elementos, Resumo por elemento, Resumo por sistema) e no Excel, a peça passa a ser identificada **só
+por `Família:Tipo`** (`famTipo(e)`, o ObjectType do Revit): saíram as colunas "Família" (nome curto) e "Tipo".
+`agruparResumo` agrupa por Família:Tipo + Ângulo + Bitola (+ Sistema), o que separa tipos que antes se juntavam
+(ex.: Bomba Veico PRO 1,75 CV × 1/3 CV): Resumo por elemento 45 → **52** linhas, por sistema 90 → **95**.
+- **Excel, aba Elementos**: A Família:Tipo, B Sistema, C DN, D Bitola, E Comprimento, F Ângulo (°), G Ângulo
+  (texto), H Nº, I GUID, **J Categoria**, K Descrição... Fórmulas: Resumo usa C (DN), E (comprimento) e J
+  (categoria); os RESUMOs usam A, G, D, B e E. Recalculado no LibreOffice: 0 diferença (fora a vírgula do 59,9º).
+- `nomeCurto` só sobrevive dentro de `angTxt` (para saber se é joelho/curva).
+
 ## Pendências com o projetista (COBRAR a cada sessão)
 
 - **Cotas de altura da R03** (o Lucas pediu para ser cobrado; vai passando uma a uma). **Já informadas:** pé-direito
