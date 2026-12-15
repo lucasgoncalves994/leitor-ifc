@@ -14,7 +14,7 @@ código, usado pelo `hidro` e pronto para a próxima rodada.
 (`gerar_ifc_ralo_lateral.py`, ver a seção "Ralo lateral: curvas trocadas por tê com cap"):
 **667 elementos, 499.294 triângulos, 384,71 m de tubo**. **Desde 11/12/2026 ele também traz o
 traçado da prancha de iluminação R03** (`gerar_ifc_eletrodutos_z.py`, seção "Prancha de
-iluminação R03"): **688 elementos, 500.570 triângulos, 434,79 m de tubo**. **Desde 11/12/2026 a elétrica e as luminárias foram trocadas pelo desenho da R03** (`gerar_ifc_eletrica_r03.py`): **653 elementos, 491.924 triângulos, 406,83 m de tubo**. Os números abaixo, de
+iluminação R03"): **688 elementos, 500.570 triângulos, 434,79 m de tubo**. **Desde 11/12/2026 a elétrica e as luminárias foram trocadas pelo desenho da R03** (`gerar_ifc_eletrica_r03.py`): **653 elementos, 491.924 triângulos, 406,83 m de tubo** (**405,59 m** desde a cota do teto a 2,80 m, 15/12/2026). Os números abaixo, de
 667 elementos e 384,26 m, são os do R02 como veio do Revit.
 
 Estudo de caso: `ARTST-CHI-PIS-EX-0001-MOD-PISCINA_COMPLETA-R02.ifc`
@@ -241,12 +241,22 @@ peças) e como aba **"Cabos"** no Excel (só quando o modelo traz cabos). Dois s
 **Medido no modelo, sem folga** (escolha do projetista; a prancha lista 76 m). Os cabos **não entram** nos
 metros de tubo. Piscina: continua 653 elementos e 406,83 m de tubo.
 
+## Cotas da R03 como parâmetro (15/12/2026)
+
+`gerar_ifc_cotas_r03.py` reposiciona Z1/Z2/Z3, as caixas CP e os quadros a partir das constantes de altura
+(`COTAS`), recalculando posição, direção, `Length`/`Comprimento` e o comprimento de cabo de cada trecho. Primeira
+cota real: **pé-direito de 2,80 m** (teto = piso + 280 = +185 cm no leitor): Z1 de 15,67 para **14,43 m**.
+
 ## Pendências com o projetista (COBRAR a cada sessão)
 
-- **Cotas de altura da R03:** a prancha não dá e foram assumidas: piso da casa de máquinas −95 cm, Z2/Z3
-  sob o piso a −102,5, laje do teto do Z1 a +247, quadro e controlador com base a 1,50 m e 45 cm de
-  altura, caixas CP e eixos dos refletores a −60. **Pedir ao Lucas as cotas reais** (ele pediu para
-  ser cobrado).
+- **Cotas de altura da R03** (o Lucas pediu para ser cobrado; vai passando uma a uma). **Já informada:** pé-direito
+  da casa de máquinas **2,80 m** (laje do teto a +185 cm no leitor; Z1 = 14,43 m, a prancha lista 16 m).
+  **Ainda assumidas:** piso da casa de máquinas −95 cm, Z2/Z3 sob o piso a −102,5, quadro e controlador com
+  base a 1,50 m e 45 cm de altura, caixas CP e eixos dos refletores a −60. **Pedir as que faltam.**
+  Para aplicar uma cota nova: `python gerar_ifc_cotas_r03.py saida.ifc teto=185 sob_piso=-110 ...` (chaves
+  `piso`, `sob_piso`, `teto`, `caixa`, `quadro_base`, `quadro_alt`; cm, cota do leitor) e `preparar_modelo.py`.
+  Rodar de novo com outros valores é seguro (com as cotas antigas reproduz o modelo sem diferença). Obs.:
+  `caixa` mexe nas caixas CP e nos Z, **não** nos ramais/refletores (z = −60 em `gerar_ifc_eletrica_r03.py`).
 - A prancha lista 21 curvas, 60 m de tubo Ø25 e Z1/Z2/Z3 de 16/20/20 m; o modelo tem 14 curvas, ~47 m
   e 15,7/17,4/17,0 m. Confirmar se a diferença é folga.
 
