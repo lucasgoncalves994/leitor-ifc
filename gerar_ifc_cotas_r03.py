@@ -13,7 +13,7 @@ outros valores: é idempotente. Não mexe nas peças da piscina nem nos ramais d
 
 Cotas (12/2026):
   piso        topo da laje da casa de máquinas                      -95   (assumido)
-  sob_piso    Z2/Z3 sob o piso (meio da laje de 15 cm)               -102,5 (assumido)
+  sob_piso    Z2/Z3: eixo a 50 cm abaixo do piso = piso - 50          -145   (profundidade informada)
   teto        laje do teto onde corre o Z1 = piso + 280              +185  (pé-direito 2,80 m, informado)
   caixa       centro das caixas CP                                   -60   (assumido)
   quadro_base base do QDC e do controlador = piso + 150              +55   (assumido)
@@ -22,7 +22,7 @@ Cotas (12/2026):
 import base64, gzip, json, math, re, sys
 
 FONTE = 'modelo.json'
-COTAS = dict(piso=-95.0, sob_piso=-102.5, teto=-95.0 + 280.0, caixa=-60.0, quadro_base=-95.0 + 150.0, quadro_alt=45.0)
+COTAS = dict(piso=-95.0, sob_piso=-95.0 - 50.0, teto=-95.0 + 280.0, caixa=-60.0, quadro_base=-95.0 + 150.0, quadro_alt=45.0)
 args = [a for a in sys.argv[1:]]
 SAIDA = next((a for a in args if '=' not in a), 'ARTST-CHI-PIS-EX-0001-MOD-PISCINA_COMPLETA-R02-corrigido.ifc')
 for a in args:
