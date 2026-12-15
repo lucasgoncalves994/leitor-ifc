@@ -394,6 +394,13 @@ leva **dois** (Z2-A e Z2-B, ±0,6 cm do eixo). **21 trechos, 76,00 m** (Z1 16 ·
   O IFC entregue `…-R02-atualizado-2026-12-15.ifc` foi regerado com os cabos e sem as lajes; conferido no leitor
   igual ao site. Ordem completa: … → proteção → refletor+cabo → **cabos** (→ cotas, se mudar alguma).
 
+## Sem tabela de cabos (15/12/2026)
+
+A tabela **"Cabos elétricos"** (fim da aba Elementos) e a aba **"Cabos"** do Excel **saíram** a pedido do projetista: com o
+cabo modelado (categoria "Cabo"), ele já aparece nas abas Elementos e Resumos e nos RESUMOs do Excel. `cabosDoModelo`,
+`renderCabos` e `numBR` foram apagadas. O Excel volta a ter 4 abas: Resumo, RESUMO - POR ELEMENTO, RESUMO - POR
+SISTEMA, Elementos. As propriedades "Cabos (prancha R03)" dos eletrodutos continuam no IFC (só informativas).
+
 ## Pendências com o projetista (COBRAR a cada sessão)
 
 - **Cotas de altura da R03** (o Lucas pediu para ser cobrado; vai passando uma a uma). **Já informadas:** pé-direito

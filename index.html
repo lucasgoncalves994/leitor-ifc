@@ -3338,27 +3338,8 @@ function renderTabs() {
 }
 
 
-/* ---- Cabos elétricos (11/12/2026) ----
-   O cabo não é desenhado: corre dentro do eletroduto. Vem de duas propriedades que
-   gerar_ifc_ajustes_r03.py grava no IFC:
-   · "Cabos (prancha R03)" nos trechos Z1/Z2/Z3: tipo do cabo, nº de cabos e metros (trecho × nº);
-   · "Elétrica (prancha R03)" nos refletores: cabo original de 10 m ou 20 m.
-   Medido no modelo (sem folga); só o que está visível entra. Modelo sem essas propriedades: vazio. */
-const numBR = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; };
-function cabosDoModelo() {
-  /* Desde 15/12/2026 o cabo é peça modelada (categoria "Cabo", gerar_ifc_cabos_r03.py): um trecho por trecho de
-     eletroduto, dois no Z2 (Z2-A e Z2-B). A tabela soma esses trechos por circuito. O cabo do refletor não entra:
-     vem junto com o refletor ("refletor + cabo (mesmo item)"). */
-  const pv = (e, conj, nome) => { const c = e.props && e.props[conj]; return c && c[nome] ? c[nome].value : null; };
-  const grupos = new Map();
-  for (const e of S.model.elements) {
-    if (!elementoVisivel(e.i) || e.categoria !== 'Cabo') continue;
-    const circ = pv(e, 'Elétrica (prancha R03)', 'Circuito') || '?';
-    const g = grupos.get(circ) || { tipo: famTipo(e), circuito: circ, nCabos: 1, pecas: 0, metros: 0, ids: [], ordem: 0 };
-    g.pecas++; g.metros += e.comprimento || 0; g.ids.push(e.i); grupos.set(circ, g);
-  }
-  return [...grupos.values()].sort((x, y) => x.circuito.localeCompare(y.circuito, 'pt-BR'));
-}
+/* A tabela "Cabos elétricos" (site) e a aba "Cabos" (Excel) saíram em 15/12/2026: desde que o cabo é peça modelada
+   (categoria "Cabo"), ele já entra nas abas Elementos e Resumos e nos RESUMOs do Excel — a tabela era redundante. */
 
 /* ---- Nome curto, ângulo e chave: os mesmos na aba Elementos do site e no Excel ----
    Layout pedido pelo projetista (12/2026). Nome curto: tubo usa o tipo; conexão usa a família sem o
@@ -3410,7 +3391,6 @@ function renderElementos() {
   p.appendChild(barra);
   p.appendChild(el('div')).id = 'elTable';
   renderCorpoElementos();
-  renderCabos(p);
 }
 
 /* ---- Resumos por chave: as abas RESUMO - POR ELEMENTO e POR SISTEMA do Excel, dentro do site (15/12/2026) ----
@@ -3436,29 +3416,6 @@ function renderResumoChave(pane, comSistema) {
     [{ t: 'Contagem', n: 1 }, { t: 'Comprimento (m)', n: 1 }]), linhas, { chave: pane }));
 }
 
-function renderCabos(p) {
-  // a tabela de cabos fica abaixo da de elementos; o botão Copiar continua levando a de elementos
-  const guardada = tabelaAtual;
-  const cabos = cabosDoModelo();
-  if (cabos.length) {
-    p.appendChild(Object.assign(el('h3', 'subtit'), { textContent: 'Cabos elétricos' }));
-    p.appendChild(Object.assign(el('p', 'tablehint'),
-      { textContent: 'O cabo corre dentro do eletroduto e não é desenhado; o comprimento é o do eletroduto vezes o nº de cabos, medido no modelo (sem folga). O cabo que já vem no refletor não entra aqui: o refletor aparece como peça "refletor + cabo" nas outras abas. Clique numa linha para destacar as peças.' }));
-    // dois subtotais, sem total geral: cabo principal (no eletroduto) e cabo original dos refletores são coisas diferentes
-    const lc = [];
-    for (const [ord, rotulo] of [[0, 'Total - cabo principal']]) {
-      const gs = cabos.filter(g => g.ordem === ord);
-      if (!gs.length) continue;
-      for (const g of gs) lc.push({
-        _els: g.ids, _chave: 'cabo:' + g.circuito + ':' + g.tipo, _rotulo: g.tipo + ' · ' + g.circuito,
-        c: [g.tipo, g.circuito, g.pecas, fmt(g.metros, 2)]
-      });
-      lc.push({ _tot: 1, c: [rotulo, '', gs.reduce((t, g) => t + g.pecas, 0), fmt(gs.reduce((t, g) => t + g.metros, 0), 2)] });
-    }
-    p.appendChild(tabela([{ t: 'Item' }, { t: 'Circuito' }, { t: 'Peças', n: 1 }, { t: 'Comprimento (m)', n: 1 }], lc));
-  }
-  tabelaAtual = guardada;
-}
 
 function renderCorpoElementos() {
   const alvo = $('#elTable');
@@ -4173,30 +4130,12 @@ function exportarQuantitativoXlsx() {
     return out;
   };
 
-  // ---- Cabos: aba só quando o modelo traz cabos (medido no modelo, sem folga) ----
-  const cab = cabosDoModelo();
-  const abasCabos = [];
-  if (cab.length) {
-    const lc = [['Item', 'Circuito', 'Nº de cabos', 'Peças', 'Comprimento (m)'].map(t => T(t, XS.cab))];
-    for (const [ord, rotulo] of [[0, 'Total - cabo principal']]) {
-      const gs = cab.filter(g => g.ordem === ord);
-      if (!gs.length) continue;
-      const ini = lc.length + 1;
-      for (const g of gs) lc.push([T(g.tipo), T(g.circuito), { v: g.nCabos, s: XS.int }, { v: g.pecas, s: XS.int }, { v: +g.metros.toFixed(2), s: XS.n2 }]);
-      const fimG = lc.length;
-      lc.push([T(rotulo, XS.totTxt), T('', XS.totTxt), T('', XS.totTxt),
-        { v: gs.reduce((t, g) => t + g.pecas, 0), s: XS.totInt, f: 'SUM(D' + ini + ':D' + fimG + ')' },
-        { v: +gs.reduce((t, g) => t + +g.metros.toFixed(2), 0).toFixed(2), s: XS.totN2, f: 'SUM(E' + ini + ':E' + fimG + ')' }]);
-    }
-    lc.push(null, [{ v: 'Cabos medidos no modelo, sem folga. O cabo principal corre dentro do eletroduto (comprimento do trecho x nº de cabos); o cabo que já vem no refletor não entra aqui (o refletor é a peça "refletor + cabo" na aba Elementos).', s: XS.nota }]);
-    abasCabos.push({ nome: 'Cabos', xml: planilhaXml(lc, [64, 14, 12, 8, 16], true) });
-  }
   const blob = montarXlsx([
     { nome: 'Resumo', xml: planilhaXml(lRes, [26, 18, 14], false) },
     { nome: 'RESUMO - POR ELEMENTO', xml: planilhaXml(resumoPor(false), [70, 9, 12, 11, 16], true) },
     { nome: 'RESUMO - POR SISTEMA', xml: planilhaXml(resumoPor(true), [70, 9, 12, 32, 11, 16], true) },
     { nome: 'Elementos', xml: planilhaXml(lEl, [60, 24, 9, 11, 14, 10, 10, 6, 24, 20, 60, 24, 9, 18, 28, 12, 12], true) }
-  ].concat(abasCabos));
+  ]);
   const base = (nome || 'modelo').replace(/\.ifc$/i, '').replace(/[^\w\-]+/g, '_');
   baixarArquivo('Quantitativo-' + base + '.xlsx', blob);
 }
