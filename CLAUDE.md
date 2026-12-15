@@ -247,6 +247,16 @@ metros de tubo. Piscina: continua 653 elementos e 406,83 m de tubo.
 (`COTAS`), recalculando posição, direção, `Length`/`Comprimento` e o comprimento de cabo de cada trecho. Primeira
 cota real: **pé-direito de 2,80 m** (teto = piso + 280 = +185 cm no leitor): Z1 de 15,67 para **14,43 m**.
 
+## Disjuntor e DR separados do controlador (15/12/2026)
+
+A descrição do controlador 92112 dizia "220V - disj. 10A + DR 30mA" e no quantitativo parecia uma peça só. A
+pedido do projetista, `gerar_ifc_protecao_r03.py` (para se a tag 92121 já existe) deixa o controlador só como
+"Controlador Smartpool Tholz + fonte 150 W (piscina), 220 V, h = 1,50 m" e cria **duas peças próprias dentro do
+QDC-PISCINA**: **Disjuntor 10A** (tag 92121) e **DR 30mA** (92122), `IfcDistributionElement` ("Elemento de
+instalação"), família "Dispositivo de proteção", sistema `PISCINA - ELÉTRICA`. A prancha não dá polos nem
+medidas: assumidos disjuntor monopolar e DR bipolar em módulos DIN (1,8 e 3,6 × 9 × 7 cm), no meio do QDC
+(ficam escondidos dentro dele no 3D). Piscina: **655 elementos**. Ordem: ... → ajustes R03 → cotas → proteção.
+
 ## Pendências com o projetista (COBRAR a cada sessão)
 
 - **Cotas de altura da R03** (o Lucas pediu para ser cobrado; vai passando uma a uma). **Já informadas:** pé-direito
@@ -261,6 +271,7 @@ cota real: **pé-direito de 2,80 m** (teto = piso + 280 = +185 cm no leitor): Z1
   `caixa` mexe nas caixas CP e nos Z, **não** nos ramais/refletores (z = −60 em `gerar_ifc_eletrica_r03.py`).
 - A prancha lista 21 curvas, 60 m de tubo Ø25 e Z1/Z2/Z3 de 16/20/20 m; o modelo tem 14 curvas, ~47 m
   e 15,7/17,4/17,0 m. Confirmar se a diferença é folga.
+- Polos do disjuntor 10A e do DR 30mA (assumidos 1P e 2P).
 
 ## O problema que originou o projeto
 

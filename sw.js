@@ -11,7 +11,7 @@
    - fontes do Google: cache primeiro, para não depender da rede;
    - .ifc e .xlsx: sempre da rede, são downloads, não fazem parte do app.
 */
-const VERSAO = 'leitor-ifc-v12';
+const VERSAO = 'leitor-ifc-v13';
 const CASCA = [
   './',
   './index.html',
