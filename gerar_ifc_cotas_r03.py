@@ -13,8 +13,9 @@ outros valores: é idempotente. Não mexe nas peças da piscina nem nos ramais d
 
 Cotas (12/2026):
   piso        topo da laje da casa de máquinas                      -95   (assumido)
-  sob_piso    Z2/Z3: eixo a 50 cm abaixo do piso = piso - 50          -145   (profundidade informada)
-  teto        laje do teto onde corre o Z1 = piso + 280              +185  (pé-direito 2,80 m, informado)
+  sob_piso_z2 Z2 sob o piso: informado 0,50 m; esticado para 1,40 m     -234,8 (fecha 20 m da prancha)
+  sob_piso_z3 Z3 sob o piso: informado 0,50 m; esticado para 1,55 m     -250,0 (fecha 20 m da prancha)
+  teto        onde corre o Z1: informado 2,80 m; esticado para 3,58 m +263,3 (fecha 16 m da prancha)
   caixa       centro das caixas CP                                   -60   (assumido)
   quadro_base base do QDC e do controlador = piso + 150              +55   (assumido)
   quadro_alt  altura da caixa dos quadros                            45    (assumido)
@@ -22,7 +23,14 @@ Cotas (12/2026):
 import base64, gzip, json, math, re, sys
 
 FONTE = 'modelo.json'
-COTAS = dict(piso=-95.0, sob_piso=-95.0 - 50.0, teto=-95.0 + 280.0, caixa=-60.0, quadro_base=-95.0 + 150.0, quadro_alt=45.0)
+# 15/12/2026: o projetista pediu para FECHAR COM O QUANTITATIVO DA PRANCHA (Z1 16 m, Z2 20 m, Z3 20 m;
+# cabo PP 4x2,5mm² 76 m) esticando as verticais. As cotas informadas antes (pé-direito 2,80 m, Z2/Z3 a
+# 0,50 m) davam 14,43 / 18,20 / 17,90 m. Valores calculados para dar exatamente 1600 / 2000 / 2000 cm:
+COTAS = dict(piso=-95.0,
+             sob_piso_z2=-234.79989975258923,   # Z2 a 1,40 m de profundidade (era 0,50 m)
+             sob_piso_z3=-250.01813422818043,   # Z3 a 1,55 m de profundidade (era 0,50 m)
+             teto=263.303591544451,             # Z1 corre a 3,58 m do piso (pé-direito informado: 2,80 m)
+             caixa=-60.0, quadro_base=-95.0 + 150.0, quadro_alt=45.0)
 args = [a for a in sys.argv[1:]]
 SAIDA = next((a for a in args if '=' not in a), 'ARTST-CHI-PIS-EX-0001-MOD-PISCINA_COMPLETA-R02-corrigido.ifc')
 for a in args:
@@ -41,10 +49,10 @@ CP_Z3 = (2716.8, 825.8, 12.0)
 Z1 = [(CP_Z1[0], CP_Z1[1], C['caixa'] + CP_Z1[2] / 2), (CP_Z1[0], CP_Z1[1], C['teto']),
       (1923.0, -196.5, C['teto']), (1901.7, -146.6, C['teto']), (1554.8, 162.3, C['teto']),
       (1532.4, 212.3, C['teto']), (1532.4, 495.0, C['teto']), (1532.4, 495.0, Z_LIGACAO)]
-Z2 = [(1550.6, 505.0, Z_LIGACAO), (1550.6, 505.0, C['sob_piso']), (1837.0, 505.0, C['sob_piso']),
-      (CP_Z2[0], -323.8, C['sob_piso']), (CP_Z2[0], CP_Z2[1], C['sob_piso']), (CP_Z2[0], CP_Z2[1], C['caixa'] - CP_Z2[2] / 2)]
-Z3 = [(1529.9, 512.0, Z_LIGACAO), (1529.9, 512.0, C['sob_piso']), (1529.9, 813.5, C['sob_piso']),
-      (CP_Z3[0], CP_Z3[1], C['sob_piso']), (CP_Z3[0], CP_Z3[1], C['caixa'] - CP_Z3[2] / 2)]
+Z2 = [(1550.6, 505.0, Z_LIGACAO), (1550.6, 505.0, C['sob_piso_z2']), (1837.0, 505.0, C['sob_piso_z2']),
+      (CP_Z2[0], -323.8, C['sob_piso_z2']), (CP_Z2[0], CP_Z2[1], C['sob_piso_z2']), (CP_Z2[0], CP_Z2[1], C['caixa'] - CP_Z2[2] / 2)]
+Z3 = [(1529.9, 512.0, Z_LIGACAO), (1529.9, 512.0, C['sob_piso_z3']), (1529.9, 813.5, C['sob_piso_z3']),
+      (CP_Z3[0], CP_Z3[1], C['sob_piso_z3']), (CP_Z3[0], CP_Z3[1], C['caixa'] - CP_Z3[2] / 2)]
 CIRC = [('Z1', Z1, 92001, 1), ('Z2', Z2, 92011, 2), ('Z3', Z3, 92021, 1)]
 CAIXAS = [('92101', CP_Z1), ('92102', CP_Z2), ('92103', CP_Z3)]
 QUADROS = [('92111', (1537.9, 1550.6), (521.1, 556.0)), ('92112', (1537.9, 1550.6), (488.0, 519.0))]
@@ -129,7 +137,7 @@ for cod, pts, tag0, ncabos in CIRC:
         d = vet(b, a); compr = norma(d); soma += compr
         ajustar_solido(el, a, unit(d), ref_perp(unit(d)), compr)
         reescrever_prop(el, 'Length', fnum(compr)); reescrever_prop(el, 'Comprimento', fnum(compr))
-        reescrever_prop(el, 'Comprimento de cabo (m)', "'%s'" % ('%.2f' % (compr * ncabos / 100)).replace('.', ','))
+        reescrever_prop(el, 'Comprimento de cabo (m)', "'%s'" % ('%.3f' % (compr * ncabos / 100)).replace('.', ','))
     print('%s: %.2f m de eletroduto (%d cabo%s = %.2f m)' % (cod, soma / 100, ncabos, 's' if ncabos > 1 else '', soma * ncabos / 100))
 for tag, (cx, cy, lado) in CAIXAS:
     el = por_tag[tag]

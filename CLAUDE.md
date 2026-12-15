@@ -14,7 +14,7 @@ código, usado pelo `hidro` e pronto para a próxima rodada.
 (`gerar_ifc_ralo_lateral.py`, ver a seção "Ralo lateral: curvas trocadas por tê com cap"):
 **667 elementos, 499.294 triângulos, 384,71 m de tubo**. **Desde 11/12/2026 ele também traz o
 traçado da prancha de iluminação R03** (`gerar_ifc_eletrodutos_z.py`, seção "Prancha de
-iluminação R03"): **688 elementos, 500.570 triângulos, 434,79 m de tubo**. **Desde 11/12/2026 a elétrica e as luminárias foram trocadas pelo desenho da R03** (`gerar_ifc_eletrica_r03.py`): **653 elementos, 491.924 triângulos, 406,83 m de tubo** (**407,29 m** desde as cotas de 15/12/2026: teto a 2,80 m e Z2/Z3 a 50 cm de profundidade). Os números abaixo, de
+iluminação R03"): **688 elementos, 500.570 triângulos, 434,79 m de tubo**. **Desde 11/12/2026 a elétrica e as luminárias foram trocadas pelo desenho da R03** (`gerar_ifc_eletrica_r03.py`): **653 elementos, 491.924 triângulos, 406,83 m de tubo** (**412,76 m** desde 15/12/2026, com os eletrodutos Z esticados para fechar 16/20/20 m da prancha). Os números abaixo, de
 667 elementos e 384,26 m, são os do R02 como veio do Revit.
 
 Estudo de caso: `ARTST-CHI-PIS-EX-0001-MOD-PISCINA_COMPLETA-R02.ifc`
@@ -281,6 +281,19 @@ tabelas de peças agrupadas seguem no Excel (abas RESUMO - POR ELEMENTO e POR SI
   com ângulo (398 de 90°, 62 de 45°); sem ângulo ficam 442 **tubos** cujo tipo se chama "PEX Curvas"/"PEX
   Joelho" (são tubo, não conexão), 52 "Curva de transposição" (bocas paralelas, não há um ângulo) e 22
   "ZNãoUsarJoelho". O painel avisa "(pela direção das portas)" quando o ângulo veio daí.
+
+## Eletrodutos fechados com o quantitativo da prancha (15/12/2026)
+
+O projetista pediu para **chegar no quantitativo da prancha esticando as verticais** dos eletrodutos que levam o
+cabo PP 4x2,5mm². Com as cotas informadas (pé-direito 2,80 m, Z2/Z3 a 0,50 m) dava Z1 14,43 / Z2 18,20 / Z3
+17,90 m. Agora `COTAS` em `gerar_ifc_cotas_r03.py` traz valores calculados para dar **exatamente Z1 16,00 m,
+Z2 20,00 m e Z3 20,00 m**, e o cabo principal fecha em **76,00 m** (16 + 2×20 + 20), como a prancha:
+- **Z1 corre a 3,58 m do piso** (teto = +263,3 cm no leitor), em vez dos 2,80 m informados;
+- **Z2 a 1,40 m** de profundidade (−234,8) e **Z3 a 1,55 m** (−250,0), em vez de 0,50 m. Por isso a
+  profundidade passou a ser por circuito (`sob_piso_z2`, `sob_piso_z3`; a chave `sob_piso` saiu).
+**O 3D deixou de respeitar as duas cotas informadas, por decisão do projetista** (oferecida a alternativa de
+deixar a geometria e lançar a diferença como sobra no QDC; ele escolheu esticar). Tubo da piscina: 412,76 m.
+O comprimento de cabo agora é gravado com 3 casas (com 2, a soma por trecho dava 40,01 e 20,01).
 
 ## Pendências com o projetista (COBRAR a cada sessão)
 
