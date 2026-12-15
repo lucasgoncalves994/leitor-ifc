@@ -4710,13 +4710,14 @@ function renderCorpoElementos() {
     return {
       _el: e.i,
       c: [(e.editado ? '✎ ' : '') + (abertosDe(e) ? '💬' + abertosDe(e) + ' ' : '') + nomeCurto(e), e.tipo || '', famTipo(e),
-        e.sistemaClasse, pill(e.dn), bitolaEl(e), ehLinear(e) && e.comprimento ? fmt(e.comprimento, 3) : '',
-        chaveCom(e), chaveSem(e), ang, e.tag]
+        e.sistemaClasse, pill(e.dn), bitolaEl(e), ang, ehLinear(e) && e.comprimento ? fmt(e.comprimento, 3) : '',
+        chaveCom(e), chaveSem(e), e.tag]
     };
   });
   alvo.innerHTML = '';
+  // o Ângulo vem logo depois da Bitola (no Excel é a coluna J): as chaves são longas e o empurravam para fora da tela
   alvo.appendChild(tabela([{ t: 'Família' }, { t: 'Tipo' }, { t: 'Família:Tipo' }, { t: 'Sistema' }, { t: 'DN' }, { t: 'Bitola (mm)' },
-    { t: 'Comprimento (m)', n: 1 }, { t: 'Chave (com sistema)' }, { t: 'Chave (sem sistema)' }, { t: 'Ângulo' }, { t: 'ID no Revit', n: 1 }], linhas));
+    { t: 'Ângulo' }, { t: 'Comprimento (m)', n: 1 }, { t: 'Chave (com sistema)' }, { t: 'Chave (sem sistema)' }, { t: 'ID no Revit', n: 1 }], linhas));
   marcarLinha();
 }
 

@@ -274,7 +274,7 @@ tabelas de peças agrupadas seguem no Excel (abas RESUMO - POR ELEMENTO e POR SI
   Apontamentos, Conjuntos; Elementos abre por padrão (`S.pane = 'elementos'`, e aba guardada que não existe mais
   cai nela). A tabela **"Cabos elétricos"** foi para baixo da tabela de elementos (`renderCabos`, que preserva
   `tabelaAtual`: o "Copiar tabela" continua levando a de elementos). Metros por DN e por sistema ficam no Excel.
-- **Coluna Ângulo** na aba Elementos (e J/K no Excel). **`anguloPelasPortas(M)`** (em `montar`) completa o ângulo
+- **Coluna Ângulo** na aba Elementos, logo depois da Bitola (no Excel segue em J/K; no site foi puxada para a frente porque as chaves longas a empurravam para fora da tela). **`anguloPelasPortas(M)`** (em `montar`) completa o ângulo
   de joelho/curva **sem** `Cotas.Ângulo`: ângulo entre os eixos das 2 portas, **sem sinal** (`acos |d1·d2|`) —
   com sinal metade dos 45° saía 135°, porque cada família aponta a porta para dentro ou para fora. Conferido na
   piscina contra o parâmetro: 154/154. Porta paralela (< 10°) fica sem ângulo. No HIDRO 20 E 21: 136 → **460**
