@@ -329,6 +329,8 @@ colunas ele queria**. Então as "chaves" saíram de tudo (`chaveSem`/`chaveCom` 
   (`aplicarLargura`; texto cortado com reticências e inteiro no title); duplo clique volta ao automático.
   Guardado por tabela em `localStorage['leitor-ifc-larguras']` (`opts.chave` de `tabela()`, ou os títulos).
   A alça fica **dentro** do `th` (`right:0`): com `right:-4px` o cabeçalho vizinho cobria metade dela.
+  Desde 15/12/2026 as tabelas têm **bordas verticais entre as colunas** (mais fortes no cabeçalho) e a alça
+  mostra um traço fixo de 2 px (`.redim::after`, azul ao passar o mouse), para o projetista achar onde pegar.
 
 ## Tabela de cabos só com o cabo principal (15/12/2026)
 

@@ -280,6 +280,13 @@ th{position:relative}
 th .redim{position:absolute;top:0;right:0;bottom:0;width:8px;cursor:col-resize;z-index:3}
 th .redim:hover,th .redim.ativo{background:var(--accent);opacity:.45}
 td.cortada{overflow:hidden;text-overflow:ellipsis}
+/* bordas verticais entre as colunas: mostram onde pegar para mudar a largura (15/12/2026) */
+th,td{border-left:1px solid var(--line-soft)}
+th:first-child,td:first-child{border-left:0}
+th{border-left-color:var(--line);border-right:1px solid var(--line)}
+th:last-child{border-right:0}
+th .redim::after{content:'';position:absolute;top:22%;bottom:22%;right:2px;width:2px;border-radius:1px;background:var(--line)}
+th .redim:hover::after,th .redim.ativo::after{background:var(--accent)}
 th,td{text-align:left;padding:5px 9px;border-bottom:1px solid var(--line-soft);white-space:nowrap}
 th{
   font-family:var(--display);font-size:10px;letter-spacing:.07em;text-transform:uppercase;
