@@ -257,6 +257,17 @@ instalação"), família "Dispositivo de proteção", sistema `PISCINA - ELÉTRI
 medidas: assumidos disjuntor monopolar e DR bipolar em módulos DIN (1,8 e 3,6 × 9 × 7 cm), no meio do QDC
 (ficam escondidos dentro dele no 3D). Piscina: **655 elementos**. Ordem: ... → ajustes R03 → cotas → proteção.
 
+## Abas do site: sem "Peças", Elementos igual ao Excel (15/12/2026)
+
+A pedido do projetista saíram as abas **"Peças e dispositivos"** e **"Peças e dispositivos por sistema"**
+(`renderPecas`/`renderPecasSistema` foram apagadas; `mostrarPane` cai no Resumo se a aba guardada não existe
+mais). O quantitativo do site passa a ser a aba **Elementos**, com **as mesmas colunas A–K do Excel**: Família
+(nome curto), Tipo, Família:Tipo, Sistema, DN, Bitola, Comprimento, **Chave (com sistema)**, **Chave (sem
+sistema)**, Ângulo, e o ID no Revit no fim. `nomeCurto`, `angTxt`, `chaveSem` e `chaveCom` saíram de dentro de
+`exportarQuantitativoXlsx` e viraram globais, então o site e o Excel montam o texto da chave com o mesmo
+código. A busca também procura na chave. Resumo, Tubos por sistema, Apontamentos e Conjuntos continuam. As
+tabelas de peças agrupadas seguem no Excel (abas RESUMO - POR ELEMENTO e POR SISTEMA).
+
 ## Pendências com o projetista (COBRAR a cada sessão)
 
 - **Cotas de altura da R03** (o Lucas pediu para ser cobrado; vai passando uma a uma). **Já informadas:** pé-direito

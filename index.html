@@ -497,8 +497,6 @@ tbody tr.feito td:nth-child(5){text-decoration:line-through}   /* a coluna do te
   <div class="tabs" id="tabs">
     <button class="tab on" data-pane="resumo">Resumo</button>
     <button class="tab" data-pane="sistemas">Tubos por sistema</button>
-    <button class="tab" data-pane="pecas">Peças e dispositivos</button>
-    <button class="tab" data-pane="pecas-sistema">Peças e dispositivos por sistema</button>
     <button class="tab" data-pane="elementos">Elementos</button>
     <button class="tab" data-pane="apontamentos">Apontamentos</button>
     <button class="tab" data-pane="conjuntos">Conjuntos</button>
@@ -513,8 +511,6 @@ tbody tr.feito td:nth-child(5){text-decoration:line-through}   /* a coluna do te
   <div class="tabwrap">
     <div class="tabpane on" id="pane-resumo"></div>
     <div class="tabpane" id="pane-sistemas"></div>
-    <div class="tabpane" id="pane-pecas"></div>
-    <div class="tabpane" id="pane-pecas-sistema"></div>
     <div class="tabpane" id="pane-elementos"></div>
     <div class="tabpane" id="pane-apontamentos"></div>
     <div class="tabpane" id="pane-conjuntos"></div>
@@ -3212,8 +3208,6 @@ function renderTabs() {
   const Q = quantitativos(S.model, visFiltro);
   renderResumo(Q);
   renderSistemas(Q);
-  renderPecas(Q);
-  renderPecasSistema(Q);
   renderElementos();
   rotuloAbaApont();
   mostrarPane(S.pane);
@@ -3304,6 +3298,20 @@ function cabosDoModelo() {
   return [...grupos.values()].sort((x, y) => x.ordem - y.ordem || x.circuito.localeCompare(y.circuito, 'pt-BR') || x.metros - y.metros);
 }
 
+/* ---- Nome curto, ângulo e chave: os mesmos na aba Elementos do site e no Excel ----
+   Layout pedido pelo projetista (12/2026). Nome curto: tubo usa o tipo; conexão usa a família sem o
+   "MEP - fabricante" do fim. A chave é "[Família]: <nome> <ângulo>º - [Bitola]: : <bitola>" (o ": :" duplo
+   vem da planilha dele, de propósito); a com sistema acrescenta " - [Sistema]: <sistema>". */
+const nomeCurto = (e) => {
+  const f = (e.familia || '').trim(), t = (e.tipo || '').trim();
+  const base = (f && !GENERICO.test(f)) ? f : (t && !GENERICO.test(t) ? t : (famTipo(e) || e.categoria || ''));
+  return base.replace(/[\s-]*\bMEP\b\s*-.*$/i, '').replace(/[\s-]+$/, '').trim();
+};
+// só joelho/curva: num tê o 90° é a derivação e viraria ruído na chave (como em rotuloPeca)
+const angTxt = (e) => (e.angulo == null || !EH_JOELHO.test(nomeCurto(e))) ? '' : String(e.angulo).replace('.', ',') + 'º';
+const chaveSem = (e) => '[Família]: ' + nomeCurto(e) + (angTxt(e) ? ' ' + angTxt(e) : '') + ' - [Bitola]: : ' + bitolaEl(e);
+const chaveCom = (e) => chaveSem(e) + ' - [Sistema]: ' + e.sistemaClasse;
+
 function ehLinear(e) { return e.categoria === 'Tubo' || e.categoria === 'Eletroduto / calha' || e.categoria === 'Duto'; }
 
 function renderSistemas(Q) {
@@ -3317,56 +3325,6 @@ function renderSistemas(Q) {
   }));
   linhas.push({ _tot: 1, c: ['Total', '', '', fmt(Q.totalM, 2), Q.porSistemaDN.reduce((s, r) => s + r.n, 0)] });
   p.appendChild(tabela([{ t: 'Sistema' }, { t: 'Diâmetro' }, { t: 'Tipo de tubo' }, { t: 'Comprimento (m)', n: 1 }, { t: 'Trechos', n: 1 }], linhas));
-}
-
-function renderPecas(Q) {
-  const p = $('#pane-pecas'); p.innerHTML = '';
-  const comDesc = Q.pecas.some(r => r.descricao);        // só o IFC com "Descrição do Material"
-  p.appendChild(Object.assign(el('p', 'tablehint'),
-    { textContent: 'Clique numa linha para destacar essas peças no 3D e percorrê-las uma a uma. A bitola vem do parâmetro "Tamanho" do IFC quando existe; ' +
-      'senão, dos diâmetros dos tubos ligados às portas da peça (por isso reduções e tês aparecem com duas ou três medidas).' +
-      (comDesc ? ' A descrição é a "Descrição do Material" do Revit.' : '') }));
-  const comAng = Q.pecas.some(r => r.angulo != null);     // só o IFC que traz o ângulo
-  const linhas = Q.pecas.map(r => ({
-    _els: r.ids, _chave: 'pc:' + r.objType + ':' + r.bitola + ':' + r.descricao + ':' + (r.angulo == null ? '' : r.angulo),
-    _rotulo: (r.descricao || r.tipo) + (r.angulo != null ? ' · ' + fmtAng(r.angulo) : '') + ' · ' + (r.bitola === '—' ? 'sem bitola' : r.bitola + ' mm'),
-    c: [r.categoria, r.familia, r.tipo, r.bitola].concat(comAng ? [r.angulo == null ? '' : fmtAng(r.angulo)] : [], comDesc ? [r.descricao] : [], [r.n])
-  }));
-  linhas.push({ _tot: 1, c: ['Total', '', '', ''].concat(comAng ? [''] : [], comDesc ? [''] : [], [Q.pecas.reduce((s, r) => s + r.n, 0)]) });
-  p.appendChild(tabela([{ t: 'Categoria' }, { t: 'Família' }, { t: 'Tipo' }, { t: 'Bitola (mm)' }]
-    .concat(comAng ? [{ t: 'Ângulo' }] : [], comDesc ? [{ t: 'Descrição' }] : [], [{ t: 'Quantidade', n: 1 }]), linhas));
-}
-
-function renderPecasSistema(Q) {
-  const p = $('#pane-pecas-sistema'); p.innerHTML = '';
-  p.appendChild(Object.assign(el('p', 'tablehint'),
-    { textContent: 'As mesmas conexões, registros e dispositivos da aba anterior, separados pela rede a que o IFC os vincula. ' +
-      'Cada rede fecha com o seu subtotal. Clique numa linha para destacar as peças no 3D; Shift+clique soma à seleção.' }));
-
-  const comDesc = Q.pecasPorSistema.some(r => r.descricao);
-  const comAng = Q.pecasPorSistema.some(r => r.angulo != null);
-  const extra = (comAng ? [''] : []).concat(comDesc ? [''] : []);
-  const linhas = [];
-  let sistemaAtual = null, subtotal = 0;
-  const fechaBloco = () => {
-    if (sistemaAtual !== null)
-      linhas.push({ _tot: 1, c: ['Subtotal · ' + sistemaAtual, '', '', ''].concat(extra, [subtotal]) });
-  };
-  for (const r of Q.pecasPorSistema) {
-    if (r.sistema !== sistemaAtual) { fechaBloco(); sistemaAtual = r.sistema; subtotal = 0; }
-    subtotal += r.n;
-    linhas.push({
-      _els: r.ids, _chave: 'ps:' + r.sistema + ':' + r.objType + ':' + r.bitola + ':' + r.descricao + ':' + (r.angulo == null ? '' : r.angulo),
-      _rotulo: (r.descricao || r.tipo) + (r.angulo != null ? ' · ' + fmtAng(r.angulo) : '') + ' · ' + (r.bitola === '—' ? 'sem bitola' : r.bitola + ' mm') + ' · ' + r.sistema,
-      c: [r.sistema, r.categoria, r.tipo, r.bitola].concat(comAng ? [r.angulo == null ? '' : fmtAng(r.angulo)] : [], comDesc ? [r.descricao] : [], [r.n])
-    });
-  }
-  fechaBloco();
-  const total = Q.pecasPorSistema.reduce((s, r) => s + r.n, 0);
-  linhas.push({ _tot: 1, c: ['Total geral', '', '', ''].concat(extra, [total]) });
-
-  p.appendChild(tabela([{ t: 'Sistema' }, { t: 'Categoria' }, { t: 'Tipo' }, { t: 'Bitola (mm)' }]
-    .concat(comAng ? [{ t: 'Ângulo' }] : [], comDesc ? [{ t: 'Descrição' }] : [], [{ t: 'Quantidade', n: 1 }]), linhas));
 }
 
 function renderElementos() {
@@ -3398,21 +3356,25 @@ function renderCorpoElementos() {
     return (e.objType + ' ' + (e.nomeEd || '') + ' ' + e.sistemaClasse + ' ' + e.categoria + ' ' + e.tag +
       ' DN' + e.dn + ' ' + e.dn + ' ' + e.pavimento + ' ' + e.material + ' ' + e.fabricante + ' ' +
       (e.marca || '') + ' ' + (e.comentarios || '') + ' ' + (e.nomeSistema || '') + ' ' + (e.descricao || '') +
-      ' ' + (e.angulo != null ? fmtAng(e.angulo) : ''))
+      ' ' + (e.angulo != null ? fmtAng(e.angulo) : '') + ' ' + chaveCom(e))
       .toLowerCase().includes(q);
   });
   const corte = els.slice(0, 600);
   const cnt = $('#elCount');
   if (cnt) cnt.textContent = els.length + ' elementos' + (els.length > 600 ? ' — mostrando os 600 primeiros' : '');
-  const comMarca = S.model.elements.some(e => e.marca);   // só o IFC com "Marca" (Revit)
-  const linhas = corte.map(e => ({
-    _el: e.i,
-    c: [e.categoria, (e.editado ? '✎ ' : '') + (abertosDe(e) ? '💬' + abertosDe(e) + ' ' : '') + (rotuloPeca(e) || ''), pill(e.dn), e.sistemaClasse]
-      .concat(comMarca ? [e.marca || ''] : [], [ehLinear(e) && e.comprimento ? fmt(e.comprimento, 3) : '', e.tag])
-  }));
+  // as mesmas colunas A-K da aba Elementos do Excel (pedido do projetista, 15/12/2026)
+  const linhas = corte.map(e => {
+    const ang = angTxt(e);
+    return {
+      _el: e.i,
+      c: [(e.editado ? '✎ ' : '') + (abertosDe(e) ? '💬' + abertosDe(e) + ' ' : '') + nomeCurto(e), e.tipo || '', famTipo(e),
+        e.sistemaClasse, pill(e.dn), bitolaEl(e), ehLinear(e) && e.comprimento ? fmt(e.comprimento, 3) : '',
+        chaveCom(e), chaveSem(e), ang, e.tag]
+    };
+  });
   alvo.innerHTML = '';
-  alvo.appendChild(tabela([{ t: 'Categoria' }, { t: 'Família e tipo' }, { t: 'Diâmetro' }, { t: 'Sistema' }]
-    .concat(comMarca ? [{ t: 'Marca' }] : [], [{ t: 'Comprimento (m)', n: 1 }, { t: 'ID no Revit', n: 1 }]), linhas));
+  alvo.appendChild(tabela([{ t: 'Família' }, { t: 'Tipo' }, { t: 'Família:Tipo' }, { t: 'Sistema' }, { t: 'DN' }, { t: 'Bitola (mm)' },
+    { t: 'Comprimento (m)', n: 1 }, { t: 'Chave (com sistema)' }, { t: 'Chave (sem sistema)' }, { t: 'Ângulo' }, { t: 'ID no Revit', n: 1 }], linhas));
   marcarLinha();
 }
 
@@ -3430,11 +3392,12 @@ function marcarLinha() {
 }
 
 function mostrarPane(id) {
+  if (!document.getElementById('pane-' + id)) id = 'resumo';   // aba que não existe mais (ex.: "Peças" de antes)
   S.pane = id;
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.pane === id));
   document.querySelectorAll('.tabpane').forEach(x => x.classList.toggle('on', x.id === 'pane-' + id));
   // o botão Copiar sempre leva a tabela da aba aberta
-  const fn = { resumo: renderResumo, sistemas: renderSistemas, pecas: renderPecas, 'pecas-sistema': renderPecasSistema };
+  const fn = { resumo: renderResumo, sistemas: renderSistemas };
   if (fn[id]) fn[id](quantitativos(S.model, (e) => elementoVisivel(e.i)));
   else if (id === 'apontamentos') renderApontamentos();
   else if (id === 'conjuntos') renderConjuntos();
@@ -4022,15 +3985,6 @@ function exportarQuantitativoXlsx() {
   // ---- Elementos: a base das fórmulas ----
   // Layout pedido pelo projetista (12/2026): A-K como na planilha dele; o resto vai depois.
   // A = nome curto (tubo: o tipo; conexão: a família sem o "MEP - fabricante" do fim)
-  const nomeCurto = (e) => {
-    const f = (e.familia || '').trim(), t = (e.tipo || '').trim();
-    const base = (f && !GENERICO.test(f)) ? f : (t && !GENERICO.test(t) ? t : (famTipo(e) || e.categoria || ''));
-    return base.replace(/[\s-]*\bMEP\b\s*-.*$/i, '').replace(/[\s-]+$/, '').trim();
-  };
-  // só joelho/curva: num tê o 90° é a derivação e viraria ruído na chave (como em rotuloPeca)
-  const angTxt = (e) => (e.angulo == null || !EH_JOELHO.test(nomeCurto(e))) ? '' : String(e.angulo).replace('.', ',') + 'º';
-  const chaveSem = (e) => '[Família]: ' + nomeCurto(e) + (angTxt(e) ? ' ' + angTxt(e) : '') + ' - [Bitola]: : ' + bitolaEl(e);
-  const chaveCom = (e) => chaveSem(e) + ' - [Sistema]: ' + e.sistemaClasse;
   const colsEl = ['Família', 'Tipo', 'Família:Tipo', 'Sistema', 'DN (mm)', 'Bitola (mm)', 'Comprimento (m)',
     'Chave (com sistema)', 'Chave (sem sistema)', 'Ângulo (°)', 'Ângulo (texto)',
     'Nº', 'GUID', 'Categoria', 'Descrição do material', 'Nome editado', 'Marca', 'Pavimento', 'Material', 'Origem do DN', 'ID no Revit'];
