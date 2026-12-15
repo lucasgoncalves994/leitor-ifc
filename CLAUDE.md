@@ -313,6 +313,23 @@ chave, mesma ordem pt-BR, contagem e metros só de lineares), mas **só do que e
 Conferido contra o Excel exportado da piscina: 45 e 90 linhas, 0 diferença de nome ou contagem; total 655 peças,
 412,76 m. Abas hoje: Elementos, Resumo por elemento, Resumo por sistema, Apontamentos, Conjuntos.
 
+## Colchetes eram nomes de coluna; largura de coluna ajustável (15/12/2026)
+
+O projetista explicou que o texto `[Família]: … - [Bitola]: : … - [Sistema]: …` da planilha dele **só ensinava quais
+colunas ele queria**. Então as "chaves" saíram de tudo (`chaveSem`/`chaveCom` apagadas):
+- **Resumos (site e Excel)** agora são colunas: **Família | Ângulo | Bitola (mm) | [Sistema] | Contagem |
+  Comprimento (m)**, montados por `agruparResumo(els, comSistema)` (ordem família, ângulo, bitola, sistema, com
+  números em ordem numérica). No Excel a contagem e o comprimento são `SUMPRODUCT` com critério em
+  Elementos!A (família), I (ângulo em texto), F (bitola) e D (sistema).
+- **Elementos (Excel)** perdeu as colunas H/I de chave: agora A Família, B Tipo, C Família:Tipo, D Sistema, E DN,
+  F Bitola, G Comprimento, **H Ângulo (°), I Ângulo (texto)**, J Nº, K GUID, **L Categoria** (o Resumo conta por L)…
+- **Elementos (site)** sem as duas colunas de chave (a busca procura no nome curto).
+- Conferido: Excel da piscina recalculado no LibreOffice, 0 diferença (fora a vírgula do 59,9º, já conhecida).
+- **Largura das colunas**: em toda tabela do site, arrastar a borda direita do cabeçalho alarga/estreita
+  (`aplicarLargura`; texto cortado com reticências e inteiro no title); duplo clique volta ao automático.
+  Guardado por tabela em `localStorage['leitor-ifc-larguras']` (`opts.chave` de `tabela()`, ou os títulos).
+  A alça fica **dentro** do `th` (`right:0`): com `right:-4px` o cabeçalho vizinho cobria metade dela.
+
 ## Pendências com o projetista (COBRAR a cada sessão)
 
 - **Cotas de altura da R03** (o Lucas pediu para ser cobrado; vai passando uma a uma). **Já informadas:** pé-direito

@@ -285,6 +285,10 @@ details.pset dl{margin-top:6px}
 .tile .n{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
 .tile .u{font-size:11px;color:var(--text-dim);font-weight:400}
 table{border-collapse:collapse;width:100%;font-size:12px}
+th{position:relative}
+th .redim{position:absolute;top:0;right:0;bottom:0;width:8px;cursor:col-resize;z-index:3}
+th .redim:hover,th .redim.ativo{background:var(--accent);opacity:.45}
+td.cortada{overflow:hidden;text-overflow:ellipsis}
 th,td{text-align:left;padding:5px 9px;border-bottom:1px solid var(--line-soft);white-space:nowrap}
 th{
   font-family:var(--display);font-size:10px;letter-spacing:.07em;text-transform:uppercase;
@@ -3166,14 +3170,55 @@ function selecionarIntervalo(ids, chaves) {
   enquadrar(usar, true);
 }
 
+/* Largura das colunas (15/12/2026): arrastar a borda direita do cabeçalho alarga ou estreita a coluna;
+   duplo clique na borda volta à largura automática. Fica guardado por tabela (opts.chave, ou os títulos das
+   colunas) em localStorage. Coluna estreitada corta o texto com reticências (o texto inteiro fica no title). */
+const LARG_KEY = 'leitor-ifc-larguras';
+function lerLarguras() { try { return JSON.parse(localStorage.getItem(LARG_KEY) || '{}'); } catch (e) { return {}; } }
+function gravarLarguras(o) { try { localStorage.setItem(LARG_KEY, JSON.stringify(o)); } catch (e) { } }
+function aplicarLargura(t, i, w) {
+  for (const row of t.rows) {
+    const cel = row.cells.length > i && !(row.cells.length === 1 && row.cells[0].colSpan > 1) ? row.cells[i] : null;
+    if (!cel) continue;
+    if (w) {
+      cel.style.width = cel.style.minWidth = cel.style.maxWidth = w + 'px';
+      if (cel.tagName === 'TD') { cel.classList.add('cortada'); if (!cel.title) cel.title = cel.textContent; }
+    } else {
+      cel.style.width = cel.style.minWidth = cel.style.maxWidth = '';
+      cel.classList.remove('cortada');
+    }
+  }
+}
+
 function tabela(colunas, linhas, opts) {
   opts = opts || {};
   const t = el('table');
   const thead = el('thead'), tr = el('tr');
-  for (const c of colunas) {
+  const chaveLarg = opts.chave || colunas.map(c => c.t).join('|');
+  const salvas = lerLarguras()[chaveLarg] || {};
+  colunas.forEach((c, i) => {
     const th = el('th', c.n ? 'n' : null, c.t);
+    const alca = el('span', 'redim');
+    alca.title = 'Arraste para mudar a largura da coluna; duplo clique volta ao automático';
+    alca.onpointerdown = (ev) => {
+      ev.preventDefault(); ev.stopPropagation();
+      const x0 = ev.clientX, w0 = th.getBoundingClientRect().width;
+      alca.classList.add('ativo'); alca.setPointerCapture(ev.pointerId);
+      let w = w0;
+      alca.onpointermove = (e2) => { w = Math.max(36, Math.round(w0 + e2.clientX - x0)); aplicarLargura(t, i, w); };
+      alca.onpointerup = () => {
+        alca.classList.remove('ativo'); alca.onpointermove = alca.onpointerup = null;
+        const o = lerLarguras(); (o[chaveLarg] = o[chaveLarg] || {})[c.t] = w; gravarLarguras(o);
+      };
+    };
+    alca.ondblclick = (ev) => {
+      ev.stopPropagation(); aplicarLargura(t, i, 0);
+      const o = lerLarguras(); if (o[chaveLarg]) { delete o[chaveLarg][c.t]; gravarLarguras(o); }
+    };
+    alca.onclick = (ev) => ev.stopPropagation();
+    th.appendChild(alca);
     tr.appendChild(th);
-  }
+  });
   thead.appendChild(tr); t.appendChild(thead);
   const tb = el('tbody');
   const itens = [];           // linhas selecionáveis desta tabela, na ordem em que aparecem
@@ -3210,6 +3255,7 @@ function tabela(colunas, linhas, opts) {
     tb.appendChild(r);
   }
   t.appendChild(tb);
+  colunas.forEach((c, i) => { if (salvas[c.t]) aplicarLargura(t, i, salvas[c.t]); });
   tabelaAtual = [colunas.map(c => c.t)].concat(linhas.filter(L => L.c).map(L => L.c.map(v => (v && v.txt !== undefined) ? v.txt : (v == null ? '' : String(v)))));
   return t;
 }
@@ -3261,7 +3307,8 @@ function cabosDoModelo() {
 /* ---- Nome curto, ângulo e chave: os mesmos na aba Elementos do site e no Excel ----
    Layout pedido pelo projetista (12/2026). Nome curto: tubo usa o tipo; conexão usa a família sem o
    "MEP - fabricante" do fim. A chave é "[Família]: <nome> <ângulo>º - [Bitola]: : <bitola>" (o ": :" duplo
-   vem da planilha dele, de propósito); a com sistema acrescenta " - [Sistema]: <sistema>". */
+   vem da planilha dele); a com sistema acrescentava " - [Sistema]: <sistema>". Em 15/12/2026 ele explicou que os
+   colchetes só indicavam as COLUNAS que queria: as chaves saíram e os resumos são Família | Ângulo | Bitola | Sistema. */
 const nomeCurto = (e) => {
   const f = (e.familia || '').trim(), t = (e.tipo || '').trim();
   const base = (f && !GENERICO.test(f)) ? f : (t && !GENERICO.test(t) ? t : (famTipo(e) || e.categoria || ''));
@@ -3269,8 +3316,22 @@ const nomeCurto = (e) => {
 };
 // só joelho/curva: num tê o 90° é a derivação e viraria ruído na chave (como em rotuloPeca)
 const angTxt = (e) => (e.angulo == null || !EH_JOELHO.test(nomeCurto(e))) ? '' : String(e.angulo).replace('.', ',') + 'º';
-const chaveSem = (e) => '[Família]: ' + nomeCurto(e) + (angTxt(e) ? ' ' + angTxt(e) : '') + ' - [Bitola]: : ' + bitolaEl(e);
-const chaveCom = (e) => chaveSem(e) + ' - [Sistema]: ' + e.sistemaClasse;
+/* Resumo por colunas: uma linha por Família + Ângulo + Bitola (+ Sistema). Ordem: família, ângulo, bitola e
+   sistema, com números em ordem numérica (25 antes de 110). Usado nas duas abas de resumo do site e do Excel. */
+function agruparResumo(els, comSistema) {
+  const mapa = new Map();
+  for (const e of els) {
+    const g0 = { familia: nomeCurto(e), angulo: angTxt(e), bitola: bitolaEl(e), sistema: comSistema ? e.sistemaClasse : '' };
+    const k = [g0.familia, g0.angulo, g0.bitola, g0.sistema].join('\u0001');
+    const g = mapa.get(k) || Object.assign(g0, { n: 0, m: 0, ids: [] });
+    g.n++; g.ids.push(e.i);
+    if (ehLinear(e) && e.comprimento) g.m += e.comprimento;
+    mapa.set(k, g);
+  }
+  const cmp = (a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true });
+  return [...mapa.values()].sort((a, b) => cmp(a.familia, b.familia) || cmp(a.angulo, b.angulo) ||
+    cmp(a.bitola, b.bitola) || cmp(a.sistema, b.sistema));
+}
 
 function ehLinear(e) { return e.categoria === 'Tubo' || e.categoria === 'Eletroduto / calha' || e.categoria === 'Duto'; }
 
@@ -3296,29 +3357,26 @@ function renderElementos() {
 }
 
 /* ---- Resumos por chave: as abas RESUMO - POR ELEMENTO e POR SISTEMA do Excel, dentro do site (15/12/2026) ----
-   Mesma chave (chaveSem / chaveCom), mesma ordem (alfabética pt-BR), mesma conta: contagem de peças e metros
+   Mesmo agrupamento (agruparResumo), mesma ordem, mesma conta: contagem de peças e metros
    só dos lineares (tubo, eletroduto, duto). Só o que está visível no visor; linha clicável destaca as peças. */
-function renderResumoChave(pane, chave) {
+function renderResumoChave(pane, comSistema) {
   const p = $('#pane-' + pane);
   if (!p) return;
   p.innerHTML = '';
-  const grupos = new Map();
-  for (const e of S.model.elements) {
-    if (!elementoVisivel(e.i)) continue;
-    const k = chave(e), g = grupos.get(k) || { n: 0, m: 0, ids: [] };
-    g.n++; g.ids.push(e.i);
-    if (ehLinear(e) && e.comprimento) g.m += e.comprimento;
-    grupos.set(k, g);
-  }
-  const lista = [...grupos].sort((x, y) => x[0].localeCompare(y[0], 'pt-BR'));
+  const grupos = agruparResumo(S.model.elements.filter(e => elementoVisivel(e.i)), comSistema);
   p.appendChild(Object.assign(el('p', 'tablehint'), { textContent:
-    (pane === 'res-sistema' ? 'Uma linha por família, bitola e sistema' : 'Uma linha por família e bitola (sem separar o sistema)') +
-    ', como a aba ' + (pane === 'res-sistema' ? '"RESUMO - POR SISTEMA"' : '"RESUMO - POR ELEMENTO"') + ' do Excel. ' +
-    'O comprimento só existe para tubo e eletroduto. Acompanha o que está visível no visor; clique numa linha para destacar as peças.' }));
-  const linhas = lista.map(([k, g]) => ({ _els: g.ids, _chave: pane + ':' + k, _rotulo: k, c: [k, g.n, g.m > 0 ? fmt(g.m, 2) : ''] }));
-  const tot = lista.reduce((t, [, g]) => ({ n: t.n + g.n, m: t.m + g.m }), { n: 0, m: 0 });
-  linhas.push({ _tot: 1, c: ['Total', tot.n, fmt(tot.m, 2)] });
-  p.appendChild(tabela([{ t: 'Elemento' }, { t: 'Contagem', n: 1 }, { t: 'Comprimento (m)', n: 1 }], linhas));
+    'Uma linha por família, ângulo e bitola' + (comSistema ? ' e sistema' : '') + ', como a aba ' +
+    (comSistema ? '"RESUMO - POR SISTEMA"' : '"RESUMO - POR ELEMENTO"') + ' do Excel. O comprimento só existe para tubo e ' +
+    'eletroduto. Acompanha o que está visível no visor; clique numa linha para destacar as peças.' }));
+  const linhas = grupos.map(g => ({
+    _els: g.ids, _chave: pane + ':' + [g.familia, g.angulo, g.bitola, g.sistema].join('|'),
+    _rotulo: g.familia + (g.angulo ? ' ' + g.angulo : '') + ' · ' + g.bitola + (comSistema ? ' · ' + g.sistema : ''),
+    c: [g.familia, g.angulo, g.bitola].concat(comSistema ? [g.sistema] : [], [g.n, g.m > 0 ? fmt(g.m, 2) : ''])
+  }));
+  const tot = grupos.reduce((t, g) => ({ n: t.n + g.n, m: t.m + g.m }), { n: 0, m: 0 });
+  linhas.push({ _tot: 1, c: ['Total', '', ''].concat(comSistema ? [''] : [], [tot.n, fmt(tot.m, 2)]) });
+  p.appendChild(tabela([{ t: 'Família' }, { t: 'Ângulo' }, { t: 'Bitola (mm)' }].concat(comSistema ? [{ t: 'Sistema' }] : [],
+    [{ t: 'Contagem', n: 1 }, { t: 'Comprimento (m)', n: 1 }]), linhas, { chave: pane }));
 }
 
 function renderCabos(p) {
@@ -3355,7 +3413,7 @@ function renderCorpoElementos() {
     return (e.objType + ' ' + (e.nomeEd || '') + ' ' + e.sistemaClasse + ' ' + e.categoria + ' ' + e.tag +
       ' DN' + e.dn + ' ' + e.dn + ' ' + e.pavimento + ' ' + e.material + ' ' + e.fabricante + ' ' +
       (e.marca || '') + ' ' + (e.comentarios || '') + ' ' + (e.nomeSistema || '') + ' ' + (e.descricao || '') +
-      ' ' + (e.angulo != null ? fmtAng(e.angulo) : '') + ' ' + chaveCom(e))
+      ' ' + (e.angulo != null ? fmtAng(e.angulo) : '') + ' ' + nomeCurto(e))
       .toLowerCase().includes(q);
   });
   const corte = els.slice(0, 600);
@@ -3367,14 +3425,12 @@ function renderCorpoElementos() {
     return {
       _el: e.i,
       c: [(e.editado ? '✎ ' : '') + (abertosDe(e) ? '💬' + abertosDe(e) + ' ' : '') + nomeCurto(e), e.tipo || '', famTipo(e),
-        e.sistemaClasse, pill(e.dn), bitolaEl(e), ang, ehLinear(e) && e.comprimento ? fmt(e.comprimento, 3) : '',
-        chaveCom(e), chaveSem(e), e.tag]
+        e.sistemaClasse, pill(e.dn), bitolaEl(e), ang, ehLinear(e) && e.comprimento ? fmt(e.comprimento, 3) : '', e.tag]
     };
   });
   alvo.innerHTML = '';
-  // o Ângulo vem logo depois da Bitola (no Excel é a coluna J): as chaves são longas e o empurravam para fora da tela
   alvo.appendChild(tabela([{ t: 'Família' }, { t: 'Tipo' }, { t: 'Família:Tipo' }, { t: 'Sistema' }, { t: 'DN' }, { t: 'Bitola (mm)' },
-    { t: 'Ângulo' }, { t: 'Comprimento (m)', n: 1 }, { t: 'Chave (com sistema)' }, { t: 'Chave (sem sistema)' }, { t: 'ID no Revit', n: 1 }], linhas));
+    { t: 'Ângulo' }, { t: 'Comprimento (m)', n: 1 }, { t: 'ID no Revit', n: 1 }], linhas, { chave: 'elementos' }));
   marcarLinha();
 }
 
@@ -3397,8 +3453,8 @@ function mostrarPane(id) {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.pane === id));
   document.querySelectorAll('.tabpane').forEach(x => x.classList.toggle('on', x.id === 'pane-' + id));
   // o botão Copiar sempre leva a tabela da aba aberta
-  if (id === 'res-elemento') renderResumoChave('res-elemento', chaveSem);
-  else if (id === 'res-sistema') renderResumoChave('res-sistema', chaveCom);
+  if (id === 'res-elemento') renderResumoChave('res-elemento', false);
+  else if (id === 'res-sistema') renderResumoChave('res-sistema', true);
   else if (id === 'apontamentos') renderApontamentos();
   else if (id === 'conjuntos') renderConjuntos();
   else renderCorpoElementos();
@@ -3985,20 +4041,18 @@ function exportarQuantitativoXlsx() {
   // ---- Elementos: a base das fórmulas ----
   // Layout pedido pelo projetista (12/2026): A-K como na planilha dele; o resto vai depois.
   // A = nome curto (tubo: o tipo; conexão: a família sem o "MEP - fabricante" do fim)
+  // as "chaves" ([Família]: ... - [Bitola]: ...) eram só a explicação do projetista de quais colunas ele queria:
+  // saíram em 15/12/2026; os resumos agrupam por Família, Ângulo, Bitola e Sistema, cada um na sua coluna
   const colsEl = ['Família', 'Tipo', 'Família:Tipo', 'Sistema', 'DN (mm)', 'Bitola (mm)', 'Comprimento (m)',
-    'Chave (com sistema)', 'Chave (sem sistema)', 'Ângulo (°)', 'Ângulo (texto)',
+    'Ângulo (°)', 'Ângulo (texto)',
     'Nº', 'GUID', 'Categoria', 'Descrição do material', 'Nome editado', 'Marca', 'Pavimento', 'Material', 'Origem do DN', 'ID no Revit'];
   const lEl = [colsEl.map(t => T(t, XS.cab))];
   for (const e of els) {
     const r = lEl.length + 1, ang = angTxt(e);
-    const fK = 'IF(K' + r + '="","",' + '" "&K' + r + ')';
-    const fSem = '"[Família]: "&A' + r + '&' + fK + '&" - [Bitola]: : "&F' + r;
     lEl.push([T(nomeCurto(e)), T(e.tipo), T(e.objType), T(e.sistemaClasse),
       T(e.dn || null, XS.int), T(bitolaEl(e)), T(ehLinear(e) && e.comprimento ? e.comprimento : null, XS.n3),
-      { v: chaveCom(e), s: XS.txt, f: fSem + '&" - [Sistema]: "&D' + r },
-      { v: chaveSem(e), s: XS.txt, f: fSem },
       T(e.angulo == null ? null : e.angulo, estAng(e.angulo)),
-      ang ? { v: ang, s: XS.txt, f: 'J' + r + '&"º"' } : null,
+      ang ? { v: ang, s: XS.txt, f: 'H' + r + '&"º"' } : null,
       T(e.i + 1, XS.int), T(e.guid), T(e.categoria), T(e.descricao || null), T(e.nomeEd || null), T(e.marca || null),
       T(e.pavimento || null), T(e.material || null), T(e.dnFonte === 'manual' ? 'editado' : (e.dnFonte || null)), T(e.tag || null)]);
   }
@@ -4011,7 +4065,7 @@ function exportarQuantitativoXlsx() {
     [{ v: 'Elementos', s: XS.rotulo }, els.length === M.elements.length ? 'todos (' + els.length + ')'
       : els.length + ' de ' + M.elements.length + ' (só o que estava visível no visor)'],
     [{ v: 'Edições manuais', s: XS.rotulo }, nEd ? nEd + ' peça(s) com nome, sistema ou diâmetro editado no leitor (já aplicadas)' : 'nenhuma'],
-    [{ v: 'Observação', s: XS.rotulo }, 'Comprimentos medidos na geometria do IFC, sem perdas. As abas de resumo são fórmulas sobre a aba Elementos (a lista de chaves é fixa na exportação).'],
+    [{ v: 'Observação', s: XS.rotulo }, 'Comprimentos medidos na geometria do IFC, sem perdas. As abas de resumo são fórmulas sobre a aba Elementos (a lista de linhas é fixa na exportação).'],
     null, [{ v: 'Tubos – metros por diâmetro', s: XS.rotulo }],
     [T('DN (mm)', XS.cab), T('Comprimento (m)', XS.cab), T('Trechos', XS.cab)]];
   const tubos = (cond) => els.filter(e => ehLinear(e) && cond(e));
@@ -4031,7 +4085,7 @@ function exportarQuantitativoXlsx() {
   r0 = lRes.length + 1;
   for (const c of cats) {
     const r = lRes.length + 1;
-    lRes.push([T(c), { v: els.filter(e => e.categoria === c).length, s: XS.int, f: 'COUNTIF(' + R('N') + ',A' + r + ')' }]);
+    lRes.push([T(c), { v: els.filter(e => e.categoria === c).length, s: XS.int, f: 'COUNTIF(' + R('L') + ',A' + r + ')' }]);
   }
   rt = lRes.length + 1;
   lRes.push([T('Total', XS.totTxt), { v: els.filter(e => !ehLinear(e)).length, s: XS.totInt, f: 'SUM(B' + r0 + ':B' + (rt - 1) + ')' }]);
@@ -4040,23 +4094,23 @@ function exportarQuantitativoXlsx() {
 
   // ---- RESUMO - POR ELEMENTO e POR SISTEMA: uma linha por chave, em ordem alfabética ----
   // (as chaves são fixas; Contagem e Comprimento são fórmulas sobre as colunas I e H de Elementos)
-  const resumoPor = (chave, col) => {
-    const mapa = new Map();
-    for (const e of els) {
-      const k = chave(e), x = mapa.get(k) || { n: 0, m: 0 };
-      x.n++; if (ehLinear(e) && e.comprimento) x.m += e.comprimento;
-      mapa.set(k, x);
+  const resumoPor = (comSistema) => {
+    const grupos = agruparResumo(els, comSistema);
+    const cab = ['Família', 'Ângulo', 'Bitola (mm)'].concat(comSistema ? ['Sistema'] : [], ['Contagem', 'Comprimento (m)']);
+    const out = [cab.map(t => T(t, XS.cab))];
+    const cN = comSistema ? 'E' : 'D', cM = comSistema ? 'F' : 'E';
+    for (const g of grupos) {
+      const r = out.length + 1;
+      const crit = '(' + R('A') + '=A' + r + ')*(' + R('I') + '=B' + r + ')*(' + R('F') + '=C' + r + ')' +
+        (comSistema ? '*(' + R('D') + '=D' + r + ')' : '');
+      const soma = 'SUMPRODUCT(' + crit + '*ISNUMBER(' + R('G') + '),' + R('G') + ')';
+      out.push([T(g.familia), T(g.angulo || null), T(g.bitola)].concat(comSistema ? [T(g.sistema)] : [], [
+        { v: g.n, s: XS.int, f: 'SUMPRODUCT(' + crit + ')' },
+        { v: g.m > 0 ? g.m : '', s: XS.n2, f: 'IF(' + soma + '>0,' + soma + ',"")' }]));
     }
-    const out = [['Elemento', 'Contagem', 'Comprimento (m)'].map(t => T(t, XS.cab))];
-    for (const [k, x] of [...mapa].sort((p, q) => p[0].localeCompare(q[0], 'pt-BR'))) {
-      const r = out.length + 1, igual = '(' + R(col) + '=A' + r + ')';
-      const soma = 'SUMPRODUCT(' + igual + '*ISNUMBER(' + R('G') + '),' + R('G') + ')';
-      out.push([T(k), { v: x.n, s: XS.int, f: 'SUMPRODUCT(--' + igual + ')' },
-        { v: x.m > 0 ? x.m : '', s: XS.n2, f: 'IF(' + soma + '>0,' + soma + ',"")' }]);
-    }
-    const fim = out.length;
-    out.push([T('Total', XS.totTxt), { v: els.length, s: XS.totInt, f: 'SUM(B2:B' + fim + ')' },
-      { v: Q.totalM, s: XS.totN2, f: 'SUM(C2:C' + fim + ')' }]);
+    const fim = out.length, vazio = comSistema ? [T('', XS.totTxt), T('', XS.totTxt), T('', XS.totTxt)] : [T('', XS.totTxt), T('', XS.totTxt)];
+    out.push([T('Total', XS.totTxt)].concat(vazio, [{ v: els.length, s: XS.totInt, f: 'SUM(' + cN + '2:' + cN + fim + ')' },
+      { v: Q.totalM, s: XS.totN2, f: 'SUM(' + cM + '2:' + cM + fim + ')' }]));
     return out;
   };
 
@@ -4080,9 +4134,9 @@ function exportarQuantitativoXlsx() {
   }
   const blob = montarXlsx([
     { nome: 'Resumo', xml: planilhaXml(lRes, [26, 18, 14], false) },
-    { nome: 'RESUMO - POR ELEMENTO', xml: planilhaXml(resumoPor(chaveSem, 'I'), [110, 12, 16], true) },
-    { nome: 'RESUMO - POR SISTEMA', xml: planilhaXml(resumoPor(chaveCom, 'H'), [130, 12, 16], true) },
-    { nome: 'Elementos', xml: planilhaXml(lEl, [34, 28, 48, 24, 9, 11, 14, 90, 80, 10, 10, 6, 24, 20, 60, 24, 9, 18, 28, 12, 12], true) }
+    { nome: 'RESUMO - POR ELEMENTO', xml: planilhaXml(resumoPor(false), [60, 9, 12, 11, 16], true) },
+    { nome: 'RESUMO - POR SISTEMA', xml: planilhaXml(resumoPor(true), [60, 9, 12, 32, 11, 16], true) },
+    { nome: 'Elementos', xml: planilhaXml(lEl, [34, 28, 48, 24, 9, 11, 14, 10, 10, 6, 24, 20, 60, 24, 9, 18, 28, 12, 12], true) }
   ].concat(abasCabos));
   const base = (nome || 'modelo').replace(/\.ifc$/i, '').replace(/[^\w\-]+/g, '_');
   baixarArquivo('Quantitativo-' + base + '.xlsx', blob);
