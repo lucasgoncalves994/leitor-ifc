@@ -230,6 +230,17 @@ com mensagem se `Cabos (prancha R03)` já existe) só mexe em **propriedades e n
   leitor ficou sem a descrição (`esc()` agora dobra).
 - Ordem completa: R02 → corrigido → ralo lateral → eletrodutos Z → eletrica R03 → ajustes R03.
 
+## Cabos no levantamento quantitativo (15/12/2026)
+
+`cabosDoModelo()` (em `index.html`) lê as propriedades que `gerar_ifc_ajustes_r03.py` grava
+(`Cabos (prancha R03)` nos trechos Z1/Z2/Z3 e `Elétrica (prancha R03)` nos refletores) e agrupa só o que
+está **visível**. Aparece como tabela **"Cabos elétricos"** no fim da aba Resumo (linha clicável: destaca as
+peças) e como aba **"Cabos"** no Excel (só quando o modelo traz cabos). Dois subtotais, sem total geral
+(cabo principal e cabo do refletor são coisas diferentes): **cabo principal PP 4x2,5mm² 67,44 m**
+(Z1 15,68 · Z2 34,71 com 2 cabos · Z3 17,05) e **cabos originais dos refletores 110 m** (9 × 10 m e 1 × 20 m).
+**Medido no modelo, sem folga** (escolha do projetista; a prancha lista 76 m). Os cabos **não entram** nos
+metros de tubo. Piscina: continua 653 elementos e 406,83 m de tubo.
+
 ## Pendências com o projetista (COBRAR a cada sessão)
 
 - **Cotas de altura da R03:** a prancha não dá e foram assumidas: piso da casa de máquinas −95 cm, Z2/Z3
