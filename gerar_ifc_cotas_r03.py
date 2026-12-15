@@ -8,7 +8,8 @@ As cotas que a prancha não dá ficam nas constantes abaixo (cm, cota do leitor;
 Quando o projetista informar um valor, troque a constante (ou passe `teto=185` na linha de comando) e
 rode: o script lê o `modelo.json`, recalcula cada trecho (posição, direção, comprimento) e reescreve só a
 geometria e o que depende dela (`Length`, `Comprimento`, comprimento de cabo). Pode rodar de novo com
-outros valores: é idempotente. Não mexe nas peças da piscina nem nos ramais dos refletores
+outros valores: é idempotente. Move também os cabos modelados dentro dos eletrodutos (gerar_ifc_cabos_r03.py).
+Não mexe nas peças da piscina nem nos ramais dos refletores
 (estes ficam em z = -60, ver gerar_ifc_eletrica_r03.py).
 
 Cotas (12/2026):
@@ -77,7 +78,7 @@ for i, l in enumerate(linhas):
     m = re.match(r'#(\d+)=', l)
     if m:
         onde[int(m.group(1))] = i
-        t = re.match(r"#\d+=IFC(?:FLOWSEGMENT|DISTRIBUTIONELEMENT)\(.*,'(\d{5,8})'\);\s*$", l)
+        t = re.match(r"#\d+=IFC(?:FLOWSEGMENT|DISTRIBUTIONELEMENT)\(.*,'(\d{5,8})'\);\s*$", l)   # cabos também são IFCFLOWSEGMENT
         if t:
             por_tag[t.group(1)] = int(m.group(1))
 ids = lambda s: [int(x) for x in re.findall(r'#(\d+)', s.split('=', 1)[1] if s.startswith('#') else s)]
@@ -138,6 +139,15 @@ for cod, pts, tag0, ncabos in CIRC:
         ajustar_solido(el, a, unit(d), ref_perp(unit(d)), compr)
         reescrever_prop(el, 'Length', fnum(compr)); reescrever_prop(el, 'Comprimento', fnum(compr))
         reescrever_prop(el, 'Comprimento de cabo (m)', "'%s'" % ('%.3f' % (compr * ncabos / 100)).replace('.', ','))
+        # cabos modelados dentro deste eletroduto (gerar_ifc_cabos_r03.py): acompanham o trecho
+        rp = ref_perp(unit(d))
+        for soma_tag, lado in ((2000, -1 if cod == 'Z2' else 0), (2500, 1)):
+            cab = por_tag.get(str(tag0 + k + soma_tag))
+            if cab is None:
+                continue
+            pc = [a[i] + lado * 0.6 * rp[i] for i in range(3)]
+            ajustar_solido(cab, pc, unit(d), rp, compr)
+            reescrever_prop(cab, 'Comprimento (m)', "'%s'" % ('%.3f' % (compr / 100)).replace('.', ','))
     print('%s: %.2f m de eletroduto (%d cabo%s = %.2f m)' % (cod, soma / 100, ncabos, 's' if ncabos > 1 else '', soma * ncabos / 100))
 for tag, (cx, cy, lado) in CAIXAS:
     el = por_tag[tag]

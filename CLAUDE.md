@@ -377,6 +377,23 @@ família; família contida no tipo → só o tipo; fim da família = começo do 
 `famTipo` (cartão, abas, resumos, Excel). Conferido com as 91 combinações da piscina e do HIDRO 20 E 21; Excel
 recalculado no LibreOffice sem diferença.
 
+## Cabos modelados dentro dos eletrodutos (15/12/2026)
+
+`gerar_ifc_cabos_r03.py` (para se a tag 94001 já existe) desenha o **cabo PP 4x2,5mm² 0,6/1kV** dentro de cada
+trecho de Z1/Z2/Z3: cilindro **Ø11 mm (assumido; a prancha não dá)** no eixo do eletroduto, mesmo comprimento; o Z2
+leva **dois** (Z2-A e Z2-B, ±0,6 cm do eixo). **21 trechos, 76,00 m** (Z1 16 · Z2-A 20 · Z2-B 20 · Z3 20).
+- **IFC2X3 não tem IfcCableSegment**: o cabo é `IfcFlowSegment` com tipo **`IfcCableSegmentType` (.CABLESEGMENT.)**
+  por `IfcRelDefinesByType`. `ifc-build.js` põe na categoria **"Cabo"** quando `tipoIfc === 'IFCCABLESEGMENTTYPE'`
+  e **não tira DN do perfil** do cabo. Tags: eletroduto + 2000 (92001 → 94001); 2º cabo do Z2 = + 2500.
+- No site: `temComprimento(e)` (tubo/eletroduto **ou cabo**) dá o comprimento na aba Elementos, nos resumos e no
+  Excel; `ehLinear` continua só tubo/eletroduto/duto, então **os metros de tubo não mudam (412,76 m)**. Bitola do cabo
+  = propriedade "Seção" ("4x2,5mm²"). `cabosDoModelo` agora soma as **peças** "Cabo" por circuito (Z1, Z2-A, Z2-B,
+  Z3). O total do RESUMO no Excel passou a ser a soma da coluna (tubo + cabo), igual à fórmula.
+- `gerar_ifc_cotas_r03.py` move os cabos junto (com as cotas atuais reproduz o arquivo sem diferença).
+- Piscina: **674 elementos** publicados (676 no IFC: as 2 lajes saem pelo `fora`), 493.520 triângulos.
+  O IFC entregue `…-R02-atualizado-2026-12-15.ifc` foi regerado com os cabos e sem as lajes; conferido no leitor
+  igual ao site. Ordem completa: … → proteção → refletor+cabo → **cabos** (→ cotas, se mudar alguma).
+
 ## Pendências com o projetista (COBRAR a cada sessão)
 
 - **Cotas de altura da R03** (o Lucas pediu para ser cobrado; vai passando uma a uma). **Já informadas:** pé-direito

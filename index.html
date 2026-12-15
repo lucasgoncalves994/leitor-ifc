@@ -3143,7 +3143,7 @@ function detalheElemento(p, e, compacto) {
   if (compacto) linhaProp(dl, 'Família e tipo', famTipo(e));   // fora do compacto o cartão já mostra
   if (e.angulo != null) linhaProp(dl, 'Ângulo', fmtAng(e.angulo) + (e.anguloFonte === 'portas' ? ' (pela direção das portas)' : ''));
   if (!compacto) linhaProp(dl, 'Classe IFC', e.ifcType);
-  if (ehLinear(e) && e.comprimento) linhaProp(dl, 'Comprimento', fmt(e.comprimento, 3) + ' m');
+  if (temComprimento(e) && e.comprimento) linhaProp(dl, 'Comprimento', fmt(e.comprimento, 3) + ' m');
   if (e.parede) linhaProp(dl, 'Parede', fmt(e.parede, 1) + ' mm');
   linhaProp(dl, 'Pavimento', e.pavimento);
   if (!compacto) {
@@ -3346,22 +3346,18 @@ function renderTabs() {
    Medido no modelo (sem folga); só o que está visível entra. Modelo sem essas propriedades: vazio. */
 const numBR = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; };
 function cabosDoModelo() {
+  /* Desde 15/12/2026 o cabo é peça modelada (categoria "Cabo", gerar_ifc_cabos_r03.py): um trecho por trecho de
+     eletroduto, dois no Z2 (Z2-A e Z2-B). A tabela soma esses trechos por circuito. O cabo do refletor não entra:
+     vem junto com o refletor ("refletor + cabo (mesmo item)"). */
   const pv = (e, conj, nome) => { const c = e.props && e.props[conj]; return c && c[nome] ? c[nome].value : null; };
   const grupos = new Map();
   for (const e of S.model.elements) {
-    if (!elementoVisivel(e.i)) continue;
-    const m = pv(e, 'Cabos (prancha R03)', 'Comprimento de cabo (m)');
-    if (m != null) {
-      const circ = pv(e, 'Identificação da prancha', 'Circuito') || '?';
-      const k = 'p:' + circ, g = grupos.get(k) ||
-        { tipo: 'Cabo ' + pv(e, 'Cabos (prancha R03)', 'Cabo'), circuito: circ, nCabos: numBR(pv(e, 'Cabos (prancha R03)', 'Nº de cabos no eletroduto')), pecas: 0, metros: 0, ids: [], ordem: 0 };
-      g.pecas++; g.metros += numBR(m); g.ids.push(e.i); grupos.set(k, g);
-      continue;
-    }
-    // o refletor vem com o cabo de fábrica e já aparece como peça "Refletor ... + cabo de 10 m (mesmo item)":
-    // listá-lo aqui de novo era redundante (pedido do projetista, 15/12/2026)
+    if (!elementoVisivel(e.i) || e.categoria !== 'Cabo') continue;
+    const circ = pv(e, 'Elétrica (prancha R03)', 'Circuito') || '?';
+    const g = grupos.get(circ) || { tipo: famTipo(e), circuito: circ, nCabos: 1, pecas: 0, metros: 0, ids: [], ordem: 0 };
+    g.pecas++; g.metros += e.comprimento || 0; g.ids.push(e.i); grupos.set(circ, g);
   }
-  return [...grupos.values()].sort((x, y) => x.ordem - y.ordem || x.circuito.localeCompare(y.circuito, 'pt-BR') || x.metros - y.metros);
+  return [...grupos.values()].sort((x, y) => x.circuito.localeCompare(y.circuito, 'pt-BR'));
 }
 
 /* ---- Nome curto, ângulo e chave: os mesmos na aba Elementos do site e no Excel ----
@@ -3385,7 +3381,7 @@ function agruparResumo(els, comSistema) {
     const k = [g0.familia, g0.angulo, g0.bitola, g0.sistema].join('\u0001');
     const g = mapa.get(k) || Object.assign(g0, { n: 0, m: 0, ids: [] });
     g.n++; g.ids.push(e.i);
-    if (ehLinear(e) && e.comprimento) g.m += e.comprimento;
+    if (temComprimento(e) && e.comprimento) g.m += e.comprimento;
     mapa.set(k, g);
   }
   const cmp = (a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true });
@@ -3393,6 +3389,7 @@ function agruparResumo(els, comSistema) {
     cmp(a.bitola, b.bitola) || cmp(a.sistema, b.sistema));
 }
 
+const temComprimento = (e) => ehLinear(e) || e.categoria === 'Cabo';   // cabo: comprimento sim, metros de tubo não
 function ehLinear(e) { return e.categoria === 'Tubo' || e.categoria === 'Eletroduto / calha' || e.categoria === 'Duto'; }
 
 
@@ -3485,7 +3482,7 @@ function renderCorpoElementos() {
     return {
       _el: e.i,
       c: [(e.editado ? '✎ ' : '') + (abertosDe(e) ? '💬' + abertosDe(e) + ' ' : '') + famTipo(e),
-        e.sistemaClasse, pill(e.dn), bitolaEl(e), ang, ehLinear(e) && e.comprimento ? fmt(e.comprimento, 3) : '', e.tag]
+        e.sistemaClasse, pill(e.dn), bitolaEl(e), ang, temComprimento(e) && e.comprimento ? fmt(e.comprimento, 3) : '', e.tag]
     };
   });
   alvo.innerHTML = '';
@@ -4086,7 +4083,9 @@ function montarXlsx(abas) {                       // [{ nome, xml }] -> Blob
 }
 
 // mesma bitola que quantitativos() usa para as peças
-const bitolaEl = (e) => ehLinear(e) ? String(e.dn || '—')
+const bitolaEl = (e) => e.categoria === 'Cabo'
+  ? ((e.props && e.props['Elétrica (prancha R03)'] && e.props['Elétrica (prancha R03)']['Seção'] || {}).value || '—')
+  : ehLinear(e) ? String(e.dn || '—')
   : (e.dnPortas.length > 1 ? e.dnPortas.join(' × ') : (e.dn ? String(e.dn) : '—'));
 
 function exportarQuantitativoXlsx() {
@@ -4110,7 +4109,7 @@ function exportarQuantitativoXlsx() {
   for (const e of els) {
     const r = lEl.length + 1, ang = angTxt(e);
     lEl.push([T(famTipo(e)), T(e.sistemaClasse),
-      T(e.dn || null, XS.int), T(bitolaEl(e)), T(ehLinear(e) && e.comprimento ? e.comprimento : null, XS.n3),
+      T(e.dn || null, XS.int), T(bitolaEl(e)), T(temComprimento(e) && e.comprimento ? e.comprimento : null, XS.n3),
       T(e.angulo == null ? null : e.angulo, estAng(e.angulo)),
       ang ? { v: ang, s: XS.txt, f: 'F' + r + '&"º"' } : null,
       T(e.i + 1, XS.int), T(e.guid), T(e.categoria), T(e.descricao || null), T(e.nomeEd || null), T(e.marca || null),
@@ -4170,7 +4169,7 @@ function exportarQuantitativoXlsx() {
     }
     const fim = out.length, vazio = comSistema ? [T('', XS.totTxt), T('', XS.totTxt), T('', XS.totTxt)] : [T('', XS.totTxt), T('', XS.totTxt)];
     out.push([T('Total', XS.totTxt)].concat(vazio, [{ v: els.length, s: XS.totInt, f: 'SUM(' + cN + '2:' + cN + fim + ')' },
-      { v: Q.totalM, s: XS.totN2, f: 'SUM(' + cM + '2:' + cM + fim + ')' }]));
+      { v: grupos.reduce((t, g) => t + g.m, 0), s: XS.totN2, f: 'SUM(' + cM + '2:' + cM + fim + ')' }]));
     return out;
   };
 

@@ -290,7 +290,8 @@ async function buildIfcModel(text, onProgress) {
       i: elements.length,
       id, ifcType,
       guid: m.str(a[0]),
-      categoria: CATEGORIA[ifcType] || ifcType.replace(/^IFC/, ''),
+      // IFC2X3 não tem IfcCableSegment: cabo vem como IfcFlowSegment com tipo IfcCableSegmentType
+      categoria: tipoIfc === 'IFCCABLESEGMENTTYPE' ? 'Cabo' : (CATEGORIA[ifcType] || ifcType.replace(/^IFC/, '')),
       familia, tipo,
       objType,
       tag: m.str(a[7]),
@@ -320,7 +321,7 @@ async function buildIfcModel(text, onProgress) {
       if (perfilEBitola) el.comprimento = ax.length;
       el.extrusao = ax.length;
       el.perfil = ax.profileName;
-      if (perfilEBitola) {
+      if (perfilEBitola && el.categoria !== 'Cabo') {   // cabo não tem DN: a seção (4x2,5mm²) vem da propriedade
         if (ax.diameter) { el.dn = Math.round(ax.diameter * 1000); el.dnFonte = 'geom'; }
         else if (ax.width) { el.largura = ax.width * 1000; el.altura = ax.height * 1000; el.dnFonte = 'geomRet'; }
         if (ax.wall) el.parede = ax.wall * 1000;
