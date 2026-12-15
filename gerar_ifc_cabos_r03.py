@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Modela os cabos PP 4x2,5mm² 0,6/1kV DENTRO dos eletrodutos Z1, Z2 e Z3 (pedido de 15/12/2026).
 
-    python gerar_ifc_cabos_r03.py [saida.ifc]
+    python gerar_ifc_cabos_r03.py [saida.ifc] [modelo.json de origem]
     python preparar_modelo.py <saida.ifc>
 
 Até aqui o cabo só existia como propriedade de cada eletroduto ("Cabos (prancha R03)"). Agora cada trecho de
@@ -19,8 +19,8 @@ gerar_ifc_cotas_r03.py move os cabos junto com os eletrodutos.
 """
 import base64, gzip, json, math, re, sys, uuid
 
-FONTE = 'modelo.json'
 SAIDA = sys.argv[1] if len(sys.argv) > 1 else 'ARTST-CHI-PIS-EX-0001-MOD-PISCINA_COMPLETA-R02-corrigido.ifc'
+FONTE = sys.argv[2] if len(sys.argv) > 2 else 'modelo.json'
 PRANCHA = 'Prancha ARTST-CHI-PIS-EX-0006-LAZ-ILUMINACAO-R03 (10/12/2026)'
 R_CABO = 0.55                       # cm (Ø 11 mm, assumido)
 AFASTA_Z2 = 0.6                     # cm, cada cabo do Z2 para um lado do eixo
@@ -112,9 +112,10 @@ def cabo(tag, circuito, ponto, direcao, ref_dir, comprimento, eletroduto):
     lp = nova('IFCLOCALPLACEMENT(#%d,#%d)' % (lugar_pai, nova('IFCAXIS2PLACEMENT3D(#3,$,$)')))
     el = nova("IFCFLOWSEGMENT('%s',%s,'%s',$,'%s',#%d,#%d,'%s')" % (
         guid_ifc(), dono, esc(FAMILIA + ':' + TIPO + ':' + tag), esc(FAMILIA + ':' + TIPO), lp, forma, tag))
-    pset_novo(el, 'Dados de identidade', {
-        'Descrição do Material': 'Cabo PP 4x2,5mm² - 0,6/1kV, circuito %s, dentro do eletroduto %s' % (circuito, eletroduto),
-        'Comentários': PRANCHA})
+    # sem "Descrição do Material": o texto "circuito Z1, dentro do eletroduto 92004" aparecia em outros programas
+    # e separava cabos iguais em linhas diferentes (pedido do projetista, 15/12/2026). O circuito fica só no
+    # conjunto "Elétrica (prancha R03)".
+    pset_novo(el, 'Dados de identidade', {'Comentários': PRANCHA})
     pset_novo(el, 'Elétrica (prancha R03)', {
         'Circuito': circuito, 'Seção': '4x2,5mm²', 'Isolação': '0,6/1kV',
         'Diâmetro externo': '11 mm (assumido; a prancha não dá)', 'Eletroduto': eletroduto,

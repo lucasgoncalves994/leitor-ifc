@@ -390,6 +390,9 @@ leva **dois** (Z2-A e Z2-B, ±0,6 cm do eixo). **21 trechos, 76,00 m** (Z1 16 ·
   = propriedade "Seção" ("4x2,5mm²"). `cabosDoModelo` agora soma as **peças** "Cabo" por circuito (Z1, Z2-A, Z2-B,
   Z3). O total do RESUMO no Excel passou a ser a soma da coluna (tubo + cabo), igual à fórmula.
 - `gerar_ifc_cotas_r03.py` move os cabos junto (com as cotas atuais reproduz o arquivo sem diferença).
+- **Sem "Descrição do Material" nos cabos** (15/12/2026): o texto "circuito Z1, dentro do eletroduto 92004" aparecia
+  em outros programas e separava cabos iguais. O circuito fica só em "Elétrica (prancha R03)". O script aceita o
+  modelo de origem como 2º argumento; foi regerado a partir de `git show 3ab26fd^:modelo.json` (antes dos cabos).
 - Piscina: **674 elementos** publicados (676 no IFC: as 2 lajes saem pelo `fora`), 493.520 triângulos.
   O IFC entregue `…-R02-atualizado-2026-12-15.ifc` foi regerado com os cabos e sem as lajes; conferido no leitor
   igual ao site. Ordem completa: … → proteção → refletor+cabo → **cabos** (→ cotas, se mudar alguma).
