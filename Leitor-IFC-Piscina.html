@@ -4667,12 +4667,8 @@ function cabosDoModelo() {
       g.pecas++; g.metros += numBR(m); g.ids.push(e.i); grupos.set(k, g);
       continue;
     }
-    const orig = pv(e, 'Elétrica (prancha R03)', 'Cabo original do refletor');
-    if (orig != null) {
-      const k = 'r:' + orig, g = grupos.get(k) ||
-        { tipo: 'Refletor LED RGB 10W 12V p/ 25mm + cabo de ' + orig + ' (vêm juntos, mesmo item)', circuito: 'Refletores', nCabos: 1, pecas: 0, metros: 0, ids: [], ordem: 1, unit: numBR(orig) };
-      g.pecas++; g.metros += g.unit; g.ids.push(e.i); grupos.set(k, g);
-    }
+    // o refletor vem com o cabo de fábrica e já aparece como peça "Refletor ... + cabo de 10 m (mesmo item)":
+    // listá-lo aqui de novo era redundante (pedido do projetista, 15/12/2026)
   }
   return [...grupos.values()].sort((x, y) => x.ordem - y.ordem || x.circuito.localeCompare(y.circuito, 'pt-BR') || x.metros - y.metros);
 }
@@ -4759,10 +4755,10 @@ function renderCabos(p) {
   if (cabos.length) {
     p.appendChild(Object.assign(el('h3', 'subtit'), { textContent: 'Cabos elétricos' }));
     p.appendChild(Object.assign(el('p', 'tablehint'),
-      { textContent: 'O cabo corre dentro do eletroduto e não é desenhado; o comprimento é o do eletroduto vezes o nº de cabos, medido no modelo (sem folga). O refletor já vem de fábrica com o cabo: é um item só (refletor + cabo), não um cabo a comprar à parte. Clique numa linha para destacar as peças.' }));
+      { textContent: 'O cabo corre dentro do eletroduto e não é desenhado; o comprimento é o do eletroduto vezes o nº de cabos, medido no modelo (sem folga). O cabo que já vem no refletor não entra aqui: o refletor aparece como peça "refletor + cabo" nas outras abas. Clique numa linha para destacar as peças.' }));
     // dois subtotais, sem total geral: cabo principal (no eletroduto) e cabo original dos refletores são coisas diferentes
     const lc = [];
-    for (const [ord, rotulo] of [[0, 'Subtotal - cabo principal'], [1, 'Subtotal - refletores com cabo incluso']]) {
+    for (const [ord, rotulo] of [[0, 'Total - cabo principal']]) {
       const gs = cabos.filter(g => g.ordem === ord);
       if (!gs.length) continue;
       for (const g of gs) lc.push({
@@ -5492,7 +5488,7 @@ function exportarQuantitativoXlsx() {
   const abasCabos = [];
   if (cab.length) {
     const lc = [['Item', 'Circuito', 'Nº de cabos', 'Peças', 'Comprimento (m)'].map(t => T(t, XS.cab))];
-    for (const [ord, rotulo] of [[0, 'Subtotal - cabo principal'], [1, 'Subtotal - refletores com cabo incluso']]) {
+    for (const [ord, rotulo] of [[0, 'Total - cabo principal']]) {
       const gs = cab.filter(g => g.ordem === ord);
       if (!gs.length) continue;
       const ini = lc.length + 1;
@@ -5502,7 +5498,7 @@ function exportarQuantitativoXlsx() {
         { v: gs.reduce((t, g) => t + g.pecas, 0), s: XS.totInt, f: 'SUM(D' + ini + ':D' + fimG + ')' },
         { v: +gs.reduce((t, g) => t + +g.metros.toFixed(2), 0).toFixed(2), s: XS.totN2, f: 'SUM(E' + ini + ':E' + fimG + ')' }]);
     }
-    lc.push(null, [{ v: 'Cabos medidos no modelo, sem folga. O cabo principal corre dentro do eletroduto (comprimento do trecho x nº de cabos); o refletor vem de fábrica com o cabo: refletor + cabo são um item só, não um cabo a comprar à parte.', s: XS.nota }]);
+    lc.push(null, [{ v: 'Cabos medidos no modelo, sem folga. O cabo principal corre dentro do eletroduto (comprimento do trecho x nº de cabos); o cabo que já vem no refletor não entra aqui (o refletor é a peça "refletor + cabo" na aba Elementos).', s: XS.nota }]);
     abasCabos.push({ nome: 'Cabos', xml: planilhaXml(lc, [64, 14, 12, 8, 16], true) });
   }
   const blob = montarXlsx([

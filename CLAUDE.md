@@ -330,6 +330,13 @@ colunas ele queria**. Então as "chaves" saíram de tudo (`chaveSem`/`chaveCom` 
   Guardado por tabela em `localStorage['leitor-ifc-larguras']` (`opts.chave` de `tabela()`, ou os títulos).
   A alça fica **dentro** do `th` (`right:0`): com `right:-4px` o cabeçalho vizinho cobria metade dela.
 
+## Tabela de cabos só com o cabo principal (15/12/2026)
+
+As linhas "Refletor ... + cabo de 10/20 m" da tabela de cabos (site e aba Cabos do Excel) **saíram**: eram
+redundantes, porque o refletor já aparece como peça "refletor + cabo (mesmo item)" nas outras abas. A tabela traz
+só o cabo PP 4x2,5mm² por circuito e "Total - cabo principal" (76,00 m). `cabosDoModelo` não lê mais o
+"Cabo original do refletor" (a propriedade continua no IFC e no painel da peça).
+
 ## Pendências com o projetista (COBRAR a cada sessão)
 
 - **Cotas de altura da R03** (o Lucas pediu para ser cobrado; vai passando uma a uma). **Já informadas:** pé-direito
