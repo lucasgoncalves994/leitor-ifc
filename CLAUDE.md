@@ -331,6 +331,8 @@ colunas ele queria**. Então as "chaves" saíram de tudo (`chaveSem`/`chaveCom` 
   A alça fica **dentro** do `th` (`right:0`): com `right:-4px` o cabeçalho vizinho cobria metade dela.
   Desde 15/12/2026 as tabelas têm **bordas verticais entre as colunas** (mais fortes no cabeçalho) e a alça
   mostra um traço fixo de 2 px (`.redim::after`, azul ao passar o mouse), para o projetista achar onde pegar.
+  **A última coluna não mudava** (a tabela tem `width:100%` e a última coluna engolia a sobra): com qualquer
+  coluna em largura manual a tabela passa a `width:auto` (`ajustarLarguraTabela`).
 
 ## Tabela de cabos só com o cabo principal (15/12/2026)
 
@@ -1006,6 +1008,9 @@ O site é instalável: `manifest.json` + `sw.js` + os ícones PNG (`icone-192`,
 - No `index.html` tudo isso vive entre os marcadores `<!-- pwa:ini/fim -->`
   (cabeça) e `<!-- pwa:js:ini/fim -->` (registro, no fim do corpo).
   `build_standalone.py` apaga os dois: no arquivo único seriam links quebrados.
+- **Modelos `.json` vêm da REDE primeiro** (cache só sem internet), desde 15/12/2026 (`VERSAO` v26). Com cache
+  primeiro o modelo novo só aparecia depois (o projetista via 653 elementos / 406,83 m com o publicado já em
+  655 / 412,76 m). O resto da casca continua cache primeiro com revalidação.
 - O painel de navegador do app Claude **não registra service worker**
   ("unknown error when fetching the script") mesmo servindo o `sw.js` com 200;
   conferir a instalação no celular ou no Chrome normal, não ali.

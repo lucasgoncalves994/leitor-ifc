@@ -3185,6 +3185,12 @@ function selecionarIntervalo(ids, chaves) {
 const LARG_KEY = 'leitor-ifc-larguras';
 function lerLarguras() { try { return JSON.parse(localStorage.getItem(LARG_KEY) || '{}'); } catch (e) { return {}; } }
 function gravarLarguras(o) { try { localStorage.setItem(LARG_KEY, JSON.stringify(o)); } catch (e) { } }
+/* Com largura manual a tabela deixa de ocupar 100% da tela: senão a última coluna engolia a sobra e
+   arrastar a borda dela não mudava nada (era o que o projetista viu em "Comprimento (m)"). */
+function ajustarLarguraTabela(t) {
+  const algumaFixa = [...(t.tHead ? t.tHead.rows[0].cells : [])].some(th => th.style.width);
+  t.style.width = algumaFixa ? 'auto' : '';
+}
 function aplicarLargura(t, i, w) {
   for (const row of t.rows) {
     const cel = row.cells.length > i && !(row.cells.length === 1 && row.cells[0].colSpan > 1) ? row.cells[i] : null;
@@ -3214,14 +3220,14 @@ function tabela(colunas, linhas, opts) {
       const x0 = ev.clientX, w0 = th.getBoundingClientRect().width;
       alca.classList.add('ativo'); alca.setPointerCapture(ev.pointerId);
       let w = w0;
-      alca.onpointermove = (e2) => { w = Math.max(36, Math.round(w0 + e2.clientX - x0)); aplicarLargura(t, i, w); };
+      alca.onpointermove = (e2) => { w = Math.max(36, Math.round(w0 + e2.clientX - x0)); aplicarLargura(t, i, w); ajustarLarguraTabela(t); };
       alca.onpointerup = () => {
         alca.classList.remove('ativo'); alca.onpointermove = alca.onpointerup = null;
         const o = lerLarguras(); (o[chaveLarg] = o[chaveLarg] || {})[c.t] = w; gravarLarguras(o);
       };
     };
     alca.ondblclick = (ev) => {
-      ev.stopPropagation(); aplicarLargura(t, i, 0);
+      ev.stopPropagation(); aplicarLargura(t, i, 0); ajustarLarguraTabela(t);
       const o = lerLarguras(); if (o[chaveLarg]) { delete o[chaveLarg][c.t]; gravarLarguras(o); }
     };
     alca.onclick = (ev) => ev.stopPropagation();
@@ -3265,6 +3271,7 @@ function tabela(colunas, linhas, opts) {
   }
   t.appendChild(tb);
   colunas.forEach((c, i) => { if (salvas[c.t]) aplicarLargura(t, i, salvas[c.t]); });
+  ajustarLarguraTabela(t);
   tabelaAtual = [colunas.map(c => c.t)].concat(linhas.filter(L => L.c).map(L => L.c.map(v => (v && v.txt !== undefined) ? v.txt : (v == null ? '' : String(v)))));
   return t;
 }

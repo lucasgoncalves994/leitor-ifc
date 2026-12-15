@@ -11,7 +11,7 @@
    - fontes do Google: cache primeiro, para não depender da rede;
    - .ifc e .xlsx: sempre da rede, são downloads, não fazem parte do app.
 */
-const VERSAO = 'leitor-ifc-v25';
+const VERSAO = 'leitor-ifc-v26';
 const CASCA = [
   './',
   './index.html',
@@ -73,6 +73,21 @@ self.addEventListener('fetch', (ev) => {
           return r;
         })
         .catch(() => caches.match(req).then((r) => r || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  /* modelos (.json): REDE primeiro, cache só sem internet. Com cache primeiro o modelo novo só aparecia na
+     segunda abertura (ou nunca, enquanto a versão do service worker não trocava): em 15/12/2026 o projetista
+     via 653 elementos e 406,83 m com o modelo publicado já em 655 e 412,76 m. */
+  if (/\.json$/i.test(url.pathname) && !/manifest\.json$/i.test(url.pathname)) {
+    ev.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((r) => {
+          if (r && r.ok) { const copia = r.clone(); caches.open(VERSAO).then((c) => c.put(req, copia)).catch(() => { }); }
+          return r;
+        })
+        .catch(() => caches.match(req))
     );
     return;
   }
