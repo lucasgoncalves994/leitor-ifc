@@ -6,8 +6,10 @@ do Art Stay (Unique). Não usa nenhuma biblioteca de IFC: o parser é próprio.
 **O `modelo.json` da piscina é hoje o R02 corrigido** (saída de
 `gerar_ifc_corrigido.py`, 23/11/2026): as 2 buchas 75x50 erradas não existem mais, os
 dois tês são Tê DN75 e as 2 buchas 75x60 são peças de verdade no arquivo. Por isso a
-entrada `piscina` em `MODELOS` **não tem mais `fora` nem `correcoes`** — mantê-las
-criaria as buchas de novo, em dobro. O motor (`aplicarCorrecoes`, `fora`) continua no
+entrada `piscina` em `MODELOS` **não tem `correcoes`** — mantê-las
+criaria as buchas de novo, em dobro. Desde 15/12/2026 ela tem um **`fora`**: tira as 2 lajes
+"Piso:Piso de Concreto - 15 cm" (sem sistema), a pedido do projetista — **653 elementos** publicados
+(655 no IFC), 412,76 m de tubo. O motor (`aplicarCorrecoes`, `fora`) continua no
 código, usado pelo `hidro` e pronto para a próxima rodada.
 
 **Desde 09/12/2026 o `modelo.json` da piscina também tem o ralo lateral ajustado**

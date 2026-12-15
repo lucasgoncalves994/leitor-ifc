@@ -626,7 +626,12 @@ const MODOS = [
    então dá para comparar os dois lado a lado. Na versão de arquivo único o modelo
    vai embutido e o seletor é removido pelo build_standalone.py. */
 const MODELOS = [
-  { chave: 'piscina', arquivo: 'modelo.json', nome: 'Piscina — Art Stay (R02 corrigido)' },
+  {
+    chave: 'piscina', arquivo: 'modelo.json', nome: 'Piscina — Art Stay (R02 corrigido)',
+    /* As 2 lajes "Piso:Piso de Concreto - 15 cm" (sem sistema) saem a pedido do projetista (15/12/2026):
+       não são instalação e só poluíam a tabela. Só `fora`, sem `correcoes` (ver CLAUDE.md). */
+    fora: (e) => /^piso$/i.test((e.familia || '').trim()) && /piso de concreto/i.test(e.tipo || '')
+  },
   {
     chave: 'hidro', arquivo: 'modelo-hidro.json', nome: 'Hidráulica — Tipo 1 e 2',
     /* A rede de incêndio foi tirada deste modelo a pedido do projetista
