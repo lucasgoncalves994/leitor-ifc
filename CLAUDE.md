@@ -404,6 +404,13 @@ cabo modelado (categoria "Cabo"), ele já aparece nas abas Elementos e Resumos e
 `renderCabos` e `numBR` foram apagadas. O Excel volta a ter 4 abas: Resumo, RESUMO - POR ELEMENTO, RESUMO - POR
 SISTEMA, Elementos. As propriedades "Cabos (prancha R03)" dos eletrodutos continuam no IFC (só informativas).
 
+## Nome gravado no IFC (15/12/2026)
+
+`renomear_peca_ifc.py <tag> "<Família>" "<Tipo>"` grava Name e ObjectType de uma peça no arquivo (o nome editado no
+site fica só no navegador/sincronização). Controlador 92112: "Quadro elétrico:CONTROLADOR LED" →
+**"Controlador LED + Transformador 150W:Padrão"** (tipo "Padrão" é genérico: o leitor mostra só a família). A
+descrição da prancha (Smartpool Tholz + fonte 150 W, 220 V, h = 1,50 m) ficou. Ordem: … → cabos → renomear.
+
 ## Pendências com o projetista (COBRAR a cada sessão)
 
 - **Cotas de altura da R03** (o Lucas pediu para ser cobrado; vai passando uma a uma). **Já informadas:** pé-direito

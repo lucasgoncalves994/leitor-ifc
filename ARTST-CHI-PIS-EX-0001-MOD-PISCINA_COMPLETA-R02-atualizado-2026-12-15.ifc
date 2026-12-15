@@ -1,7 +1,7 @@
 ISO-10303-21;
 HEADER;
 FILE_DESCRIPTION(('ViewDefinition [CoordinationView_V2.0, QuantityTakeOffAddOnView]','RevitIdentifiers [ContentGUID: b2ac1e27-119a-4f37-844c-a7ee6d3969ca, VersionGUID: 1daf21a4-9433-428b-b221-b27e3241df0a, NumberOfSaves: 58]','CoordinateReference [CoordinateBase: Coordenadas compartilhadas, ProjectSite: Internal]'),'2;1');
-FILE_NAME('/tmp/claude-0/-home-user-leitor-ifc/4311b20b-c766-5493-b920-0e2308887639/scratchpad/cabos2.ifc','2026-11-18T14:45:57-03:00',(''),(''),'ODA SDAI 24.6','Autodesk Revit 24.3.10.22 (PTB) - IFC 24.3.10.22','');
+FILE_NAME('/tmp/claude-0/-home-user-leitor-ifc/4311b20b-c766-5493-b920-0e2308887639/scratchpad/ren.ifc','2026-11-18T14:45:57-03:00',(''),(''),'ODA SDAI 24.6','Autodesk Revit 24.3.10.22 (PTB) - IFC 24.3.10.22','');
 FILE_SCHEMA(('IFC2X3'));
 ENDSEC;
 
@@ -398176,7 +398176,7 @@ DATA;
 #405164=IFCLOCALPLACEMENT(#35,#405163);
 #405165=IFCSHAPEREPRESENTATION(#24,'Body','SweptSolid',(#405162));
 #405166=IFCPRODUCTDEFINITIONSHAPE($,$,(#405165));
-#405167=IFCDISTRIBUTIONELEMENT('1VWPQVc5r26PbUk5dW19qx',#18,'Quadro el\X\E9trico:CONTROLADOR LED:92112',$,'Quadro el\X\E9trico:CONTROLADOR LED',#405164,#405166,'92112');
+#405167=IFCDISTRIBUTIONELEMENT('1VWPQVc5r26PbUk5dW19qx',#18,'Controlador LED + Transformador 150W:Padr\X\E3o:92112',$,'Controlador LED + Transformador 150W:Padr\X\E3o',#405164,#405166,'92112');
 #405171=IFCRELDEFINESBYPROPERTIES('138iLHrIH0x8maxb3Jv8yC',#18,$,$,(#405167),#409688);
 #405172=IFCCARTESIANPOINT((1407.95,-471.4,-163.53880817));
 #405173=IFCAXIS2PLACEMENT3D(#405172,$,$);
