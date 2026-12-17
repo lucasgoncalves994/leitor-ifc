@@ -426,6 +426,30 @@ dele): foram ligados pela tag. Não estavam na planilha e ficaram como estavam: 
 fundo segue em 2 linhas (4 com DN 50 e 2 sem DN: não se inventa diâmetro). Conferido no leitor: 257/257 nomes iguais
 ao pedido, resumo por elemento igual à planilha dele. **Edições de nome no navegador dele continuam valendo por cima**.
 
+## Parâmetros do IFC editáveis no leitor (17/12/2026)
+
+A pedido do projetista, **todo parâmetro do painel da peça é editável**: cada valor em "Propriedades do IFC" e as
+linhas Marca, Comentários, Nome do sistema, Material do sistema e Descrição ganham um **lápis** (`linhaPropEditavel`;
+Enter grava, Esc desiste, "Voltar ao do IFC" desfaz; parâmetro editado leva ✎ no rótulo). **"+ Novo parâmetro"**
+(`novoParametro`) cria um parâmetro num conjunto existente ou novo; com **várias peças** selecionadas o mesmo bloco
+aparece no editor do conjunto e aplica a todas.
+- Guardado como as outras edições: `edicoes[guid].props = { "Conjunto\u001fParâmetro": valor }` (sincroniza pelo
+  Supabase e vai no "Exportar meus dados"). O valor do IFC fica em `e.orig.props` (`undefined` = criado aqui).
+  `aplicarEdicaoProps` recalcula marca, comentários, descrição, nome e material do sistema, então Excel e tabelas
+  acompanham. Não mexe no diâmetro: o "Tamanho" editado não muda o DN (para isso há o campo Diâmetro).
+- **"Baixar IFC com edições"** (`#ifcBtn`, `exportarIfcEditado`): grava no arquivo os parâmetros e os nomes
+  editados (nome como `renomear_pecas_lote.py`: Name e ObjectType; "X: Y" = família/tipo, "X" = tipo "Padrão").
+  **Sistema e diâmetro editados não vão** para o IFC. Como o Revit compartilha propriedades e conjuntos, nada
+  existente é alterado: a peça ganha propriedades novas e um `IfcPropertySet` novo (cópia com a troca) e sai da
+  relação antiga (se era a única, a relação aponta para o conjunto novo). O tipo do valor é mantido
+  (IFCLENGTHMEASURE continua número). Parte do texto do IFC guardado em `S.textoIfc` (em `montar`); o arquivo leva
+  o IFC inteiro, **com as 2 lajes** que o `fora` da piscina esconde.
+- Conferido no Chromium: edição pelo lápis, parâmetro novo, 3 tubos de uma vez, F5; IFC baixado com 0 id repetido,
+  0 referência pendente, 2 ENDSEC; reaberto num navegador limpo, mostra os valores editados.
+- **`origem` do `modelo.json`** estava "nomes.ifc" (nome temporário dos scripts), e por isso o Excel baixado saía
+  "nomes…xlsx". Corrigido para `ARTST-CHI-PIS-EX-0001-MOD-PISCINA_COMPLETA-R02.ifc`; `preparar_modelo.py` usa esse
+  nome por padrão quando o arquivo não começa com "ARTST" (ou aceita o nome como 2º argumento).
+
 ## Pendências com o projetista (COBRAR a cada sessão)
 
 - **Cotas de altura da R03** (o Lucas pediu para ser cobrado; vai passando uma a uma). **Já informadas:** pé-direito

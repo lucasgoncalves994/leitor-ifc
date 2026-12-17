@@ -257,6 +257,11 @@ details.pset summary{
 }
 details.pset[open] summary{color:var(--text-dim)}
 details.pset dl{margin-top:6px}
+dd.prop-ed{display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap}
+dd.prop-ed > span{flex:1;min-width:0}
+dd.prop-ed .lapis{border:0;background:none;color:var(--text-faint);cursor:pointer;padding:0 2px;font-size:11px;opacity:.55}
+dd.prop-ed .lapis:hover{opacity:1;color:var(--accent)}
+dt .ed-marca{color:var(--accent)}
 
 /* gaveta inferior */
 .drawer{
@@ -517,6 +522,7 @@ tbody tr.feito td:nth-child(5){text-decoration:line-through}   /* a coluna do te
     <button class="btn" id="impDadosBtn" title="Carrega um arquivo exportado: funde com o que já existe neste navegador, sem apagar nada">Importar</button>
     <input type="file" id="dadosInput" accept=".json,application/json" class="hidden">
     <button class="btn" id="copyBtn">Copiar tabela</button>
+    <button class="btn" id="ifcBtn" title="Baixa o IFC deste modelo com os nomes e parâmetros que você editou gravados no arquivo">Baixar IFC com edições</button>
     <button class="btn" id="xlsxBtn" title="Baixa uma planilha com o quantitativo do que está visível no visor">Exportar Excel</button>
   </div>
   <div class="tabwrap">
@@ -784,6 +790,7 @@ async function iniciar() {
 }
 
 async function montar(texto) {
+  S.textoIfc = texto;                         // guardado para o "Baixar IFC com edições"
   const M = await buildIfcModel(texto, progresso);
   if (modeloDoSite) aplicarCorrecoes(M);     // só no modelo publicado, não num IFC aberto à mão
   anguloPelasPortas(M);
@@ -2193,6 +2200,85 @@ function linhaProp(dl, k, v) {
   dl.appendChild(el('dd', null, String(v)));
 }
 
+/* Linha de parâmetro com lápis: clicar troca o valor por uma caixa de texto (Enter grava,
+   Esc desiste). Grava em edicoes[guid].props; igual ao do IFC = tira a edição. */
+let psetAberto = false;
+function linhaPropEditavel(dl, e, conj, nome, rotulo, mostrarVazio) {
+  const p = e.props[conj] && e.props[conj][nome];
+  const v = p ? (p.value == null ? '' : String(p.value)) : '';
+  if (!p && !mostrarVazio) return;
+  const k = chaveProp(conj, nome);
+  const ed = !!(p && p.editado);
+  const dt = dl.appendChild(el('dt', null, rotulo || nome));
+  if (ed) dt.appendChild(el('span', 'ed-marca', ' ✎')).title = 'editado por você';
+  const dd = dl.appendChild(el('dd', 'prop-ed'));
+  const mostrar = () => {
+    dd.innerHTML = '';
+    dd.appendChild(el('span', null, v === '' || v === '$' ? '—' : v));
+    const b = dd.appendChild(el('button', 'lapis', '✎'));
+    b.title = 'Editar este parâmetro';
+    b.onclick = (ev) => { ev.stopPropagation(); editar(); };
+  };
+  const editar = () => {
+    dd.innerHTML = '';
+    const inp = dd.appendChild(el('input')); inp.type = 'text'; inp.value = v === '$' ? '' : v; inp.style.width = '100%';
+    const row = dd.appendChild(el('div', 'row')); row.style.cssText = 'margin-top:4px;gap:4px';
+    const ok = row.appendChild(el('button', 'btn pri', 'Gravar'));
+    const no = row.appendChild(el('button', 'btn', 'Cancelar'));
+    const orig = e.orig && e.orig.props && k in e.orig.props ? e.orig.props[k] : (p ? p.value : undefined);
+    if (ed) {
+      const vb = row.appendChild(el('button', 'btn', orig === undefined ? 'Remover' : 'Voltar ao do IFC'));
+      vb.title = orig === undefined ? 'Este parâmetro foi criado aqui' : 'Valor do IFC: ' + orig;
+      vb.onclick = () => { psetAberto = true; gravarEdicao([e.i], { props: { [k]: null } }, false); };
+    }
+    const gravar = () => {
+      const nv = inp.value.trim();
+      if (nv === v) { mostrar(); return; }
+      psetAberto = true;
+      gravarEdicao([e.i], { props: { [k]: orig !== undefined && nv === String(orig) ? null : nv } }, false);
+    };
+    ok.onclick = gravar; no.onclick = mostrar;
+    inp.onkeydown = (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') gravar(); else if (ev.key === 'Escape') mostrar(); };
+    inp.focus(); inp.select();
+  };
+  mostrar();
+}
+
+/* "+ Novo parâmetro": cria um parâmetro (num conjunto existente ou novo) nesta peça. */
+function novoParametro(box, ids) {
+  const M = S.model;
+  const conjs = [...new Set(ids.flatMap(i => Object.keys(M.elements[i].props)))].sort();
+  const d = box.appendChild(el('details', 'pset'));
+  d.appendChild(el('summary', null, ids.length > 1 ? 'Parâmetro do IFC em ' + ids.length + ' peças' : '+ Novo parâmetro'));
+  const lab = (t) => d.appendChild(el('div', null, t)).style.cssText = 'font-size:11px;color:var(--text-dim);margin:7px 0 2px';
+  const dlId = 'dl-' + Math.random().toString(36).slice(2);
+  const dlc = d.appendChild(el('datalist')); dlc.id = dlId;
+  for (const c of conjs) dlc.appendChild(Object.assign(el('option'), { value: c }));
+  lab('Conjunto'); const iC = d.appendChild(el('input')); iC.setAttribute('list', dlId); iC.style.width = '100%';
+  iC.value = conjs.indexOf('Dados de identidade') >= 0 ? 'Dados de identidade' : (conjs[0] || 'Parâmetros do projetista');
+  const dlnId = dlId + 'n'; const dln = d.appendChild(el('datalist')); dln.id = dlnId;
+  const encherNomes = () => {
+    dln.innerHTML = '';
+    const nomes = new Set();
+    for (const i of ids) for (const n of Object.keys(M.elements[i].props[iC.value.trim()] || {})) nomes.add(n);
+    for (const n of [...nomes].sort()) dln.appendChild(Object.assign(el('option'), { value: n }));
+  };
+  iC.oninput = encherNomes; encherNomes();
+  lab('Parâmetro'); const iN = d.appendChild(el('input')); iN.setAttribute('list', dlnId); iN.style.width = '100%';
+  lab('Valor'); const iV = d.appendChild(el('input')); iV.style.width = '100%';
+  const row = d.appendChild(el('div', 'row')); row.style.marginTop = '8px';
+  const ok = row.appendChild(el('button', 'btn pri', ids.length > 1 ? 'Aplicar a todas' : 'Gravar'));
+  const msg = d.appendChild(el('div')); msg.style.cssText = 'font-size:10.5px;color:var(--text-faint);margin-top:5px';
+  for (const i of [iC, iN, iV]) i.onkeydown = (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') ok.click(); };
+  ok.onclick = () => {
+    const c = iC.value.trim(), n = iN.value.trim(), v = iV.value.trim();
+    if (!c || !n) { msg.textContent = 'Preencha o conjunto e o nome do parâmetro.'; return; }
+    psetAberto = true;
+    gravarEdicao(ids, { props: { [chaveProp(c, n)]: v } }, false);
+  };
+  return d;
+}
+
 function painelElemento() {
   const p = $('#elPanel');
   marcarAba();
@@ -2300,7 +2386,39 @@ function aplicarEdicao(e) {
   e.sistemas = ed.sistema ? [ed.sistema] : o.sistemas;
   if (ed.dn > 0) { e.dn = ed.dn; e.dnFonte = 'manual'; e.dnPortas = []; e.dnParam = ''; }
   else { e.dn = o.dn; e.dnFonte = o.dnFonte; e.dnPortas = o.dnPortas; e.dnParam = o.dnParam; }
-  e.editado = !!(ed.nome || ed.sistema || ed.dn > 0);
+  aplicarEdicaoProps(e, ed.props || {});
+  e.editado = !!(ed.nome || ed.sistema || ed.dn > 0 || temProps(ed));
+}
+
+/* ---- Parâmetros do IFC editados à mão (17/12/2026) ----
+   `edicoes[guid].props` = { "Conjunto\u001fParâmetro": "valor" }. O valor do IFC fica em
+   `e.orig.props` (undefined = o parâmetro não existia e foi criado aqui), então voltar ao
+   original é tirar a chave. Os campos que o leitor tira desses parâmetros (Marca,
+   Comentários, Descrição...) são recalculados, e o "Baixar IFC com edições" grava tudo
+   no arquivo. */
+const SEP_PROP = '\u001f';
+const temProps = (ed) => !!(ed && ed.props && Object.keys(ed.props).length);
+const chaveProp = (conj, nome) => conj + SEP_PROP + nome;
+const partesProp = (k) => { const i = k.indexOf(SEP_PROP); return [k.slice(0, i), k.slice(i + 1)]; };
+function aplicarEdicaoProps(e, props) {
+  const o = e.orig;
+  if (!o.props) { if (!Object.keys(props).length) return; o.props = {}; }
+  for (const k of Object.keys(props))
+    if (!(k in o.props)) { const [c, n] = partesProp(k); o.props[k] = e.props[c] && e.props[c][n] ? e.props[c][n].value : undefined; }
+  for (const k of Object.keys(o.props)) {
+    const [c, n] = partesProp(k);
+    const v = k in props ? props[k] : o.props[k];
+    if (v === undefined) { if (e.props[c]) { delete e.props[c][n]; if (!Object.keys(e.props[c]).length) delete e.props[c]; } continue; }
+    const bag = e.props[c] || (e.props[c] = {});
+    const num = parseFloat(String(v).replace(',', '.'));
+    bag[n] = Object.assign({}, bag[n], { value: v, num: isFinite(num) && /^\s*-?[\d.,]+\s*$/.test(v) ? num : NaN, editado: k in props });
+  }
+  // o que o leitor tira desses parâmetros acompanha a edição
+  e.marca = textoParam(e.props, 'Dados de identidade', 'Marca');
+  e.comentarios = textoParam(e.props, 'Dados de identidade', 'Comentários');
+  e.descricao = textoParam(e.props, 'Dados de identidade', 'Descrição do Material');
+  e.nomeSistema = textoParam(e.props, 'Mecânica', 'Nome do sistema');
+  e.materialSistema = textoParam(e.props, 'Mecânica', 'Material');
 }
 
 function aplicarEdicoesSalvas(M) {
@@ -2326,9 +2444,16 @@ function gravarEdicao(ids, campos, restaurar) {
         if (campos[k] === null) delete ed[k];
         else if (campos[k] !== undefined) ed[k] = campos[k];
       }
+      if (campos.props) {
+        const pr = Object.assign({}, ed.props);
+        for (const k of Object.keys(campos.props)) {
+          if (campos.props[k] === null) delete pr[k]; else pr[k] = campos.props[k];
+        }
+        if (Object.keys(pr).length) ed.props = pr; else delete ed.props;
+      }
       // `em` carimba a hora da alteração: sem ele a fusão não sabe qual lado é
       // o mais novo, e a cópia da nuvem sobrescrevia o que acabou de ser editado
-      if (ed.nome || ed.sistema || ed.dn) { ed.em = Date.now(); edicoes[e.guid] = ed; }
+      if (ed.nome || ed.sistema || ed.dn || temProps(ed)) { ed.em = Date.now(); edicoes[e.guid] = ed; }
       else { edicoes[e.guid] = { em: Date.now() }; }   // apagada: a lápide também é datada
     }
     aplicarEdicao(e);
@@ -2348,7 +2473,7 @@ const DN_COMERCIAIS = [20, 25, 32, 40, 50, 60, 75, 85, 100, 110, 125, 150, 160, 
 function editorEdicao(ids) {
   const M = S.model, uma = ids.length === 1 ? M.elements[ids[0]] : null;
   const box = el('details', 'pset'); box.style.marginTop = '10px';
-  box.appendChild(el('summary', null, 'Editar nome, sistema e diâmetro' + (uma ? '' : ' (' + ids.length + ' peças)')));
+  box.appendChild(el('summary', null, 'Editar nome, sistema e diâmetro' + (uma ? '' : ', e parâmetros do IFC (' + ids.length + ' peças)')));
   const rotulo = (t) => box.appendChild(el('div', null, t)).style.cssText = 'font-size:11px;color:var(--text-dim);margin:7px 0 2px';
 
   rotulo('Nome');
@@ -2410,6 +2535,7 @@ function editorEdicao(ids) {
   rest.onclick = () => gravarEdicao(ids, {}, true);
   acoes.appendChild(ok); acoes.appendChild(rest);
   box.appendChild(acoes);
+  if (!uma) novoParametro(box, ids);
   const n = ids.filter(i => M.elements[i].editado).length;
   if (n) box.open = true;
   if (n) box.appendChild(el('div', 'src', n + (n > 1 ? ' peças com edição manual' : ' peça com edição manual') + ' · salvas neste navegador')).style.cssText = 'font-size:10.5px;color:var(--text-faint);margin-top:6px';
@@ -3154,11 +3280,11 @@ function detalheElemento(p, e, compacto) {
   linhaProp(dl, 'ID no Revit', e.tag);
   if (!compacto) {
     // parâmetros do Revit exportados no IFC (R01 em diante); somem sozinhos quando não existem
-    linhaProp(dl, 'Marca', e.marca);
-    linhaProp(dl, 'Comentários', e.comentarios);
-    linhaProp(dl, 'Nome do sistema', e.nomeSistema);
-    linhaProp(dl, 'Material do sistema', e.materialSistema);
-    linhaProp(dl, 'Descrição', e.descricao);
+    linhaPropEditavel(dl, e, 'Dados de identidade', 'Marca', 'Marca');
+    linhaPropEditavel(dl, e, 'Dados de identidade', 'Comentários', 'Comentários');
+    linhaPropEditavel(dl, e, 'Mecânica', 'Nome do sistema', 'Nome do sistema');
+    linhaPropEditavel(dl, e, 'Mecânica', 'Material', 'Material do sistema');
+    linhaPropEditavel(dl, e, 'Dados de identidade', 'Descrição do Material', 'Descrição');
     if (e.vazaoLs != null) linhaProp(dl, 'Vazão', fmt(e.vazaoLs, 2) + ' L/s · ' + fmt(e.vazaoLs * 3.6, 2) + ' m³/h');
     if (e.hmtPa != null) linhaProp(dl, 'Altura manométrica (HMT)', fmt(e.hmtPa / 9806.65, 2) + ' m.c.a. · ' + fmt(e.hmtPa / 1000, 1) + ' kPa (valor do IFC em Pa, presumido)');
     linhaProp(dl, 'GUID', e.guid);
@@ -3169,16 +3295,20 @@ function detalheElemento(p, e, compacto) {
     const nomes = Object.keys(e.props).sort();
     if (nomes.length) {
       const d = el('details', 'pset');
-      d.appendChild(el('summary', null, 'Propriedades do IFC (' + nomes.length + ' conjuntos)'));
+      const nEd = nomes.reduce((t, n) => t + Object.values(e.props[n]).filter(x => x.editado).length, 0);
+      d.appendChild(el('summary', null, 'Propriedades do IFC (' + nomes.length + ' conjuntos' + (nEd ? ' · ' + nEd + ' editado' + (nEd > 1 ? 's' : '') : '') + ') · ✎ para editar'));
+      if (psetAberto) d.open = true;
+      d.ontoggle = () => { psetAberto = d.open; };
       for (const nome of nomes) {
         const bag = e.props[nome];
         const chaves = Object.keys(bag);
         if (!chaves.length) continue;
         d.appendChild(el('div', null, nome)).style.cssText = 'font-family:var(--mono);font-size:10.5px;color:var(--text-faint);margin-top:7px';
         const dd = el('dl', 'props');
-        for (const k of chaves) linhaProp(dd, k, bag[k].value);
+        for (const k of chaves) linhaPropEditavel(dd, e, nome, k, k, true);
         d.appendChild(dd);
       }
+      novoParametro(d, [e.i]);
       p.appendChild(d);
     }
 
@@ -4140,6 +4270,162 @@ function exportarQuantitativoXlsx() {
   baixarArquivo('Quantitativo-' + base + '.xlsx', blob);
 }
 $('#xlsxBtn').onclick = () => { if (S.model) exportarQuantitativoXlsx(); };
+$('#ifcBtn').onclick = () => {
+  if (!S.model || !S.textoIfc) return;
+  const b = $('#ifcBtn'), t0 = 'Baixar IFC com edições';
+  let r;
+  try { r = exportarIfcEditado(); } catch (err) { r = { erro: String(err && err.message || err) }; }
+  b.textContent = r.erro ? '✗ ' + r.erro : (r.pecas ? '✓ ' + r.pecas + ' peças · ' + r.params + ' parâmetros · ' + r.nomes + ' nomes' : 'Nenhuma edição: IFC sem mudanças');
+  setTimeout(() => { b.textContent = t0; }, 5000);
+};
+
+/* ---- IFC com as edições gravadas (17/12/2026) ----
+   Grava no arquivo o que foi editado no leitor: parâmetros (edicoes[guid].props) e nome
+   (Name e ObjectType, como renomear_pecas_lote.py: "X: Y" = família X, tipo Y; "X" = tipo
+   "Padrão"). Sistema e diâmetro editados NÃO vão (mudariam IfcSystem e geometria).
+   O Revit compartilha propriedades e conjuntos entre peças, então nada existente é
+   alterado: cada peça editada ganha propriedades novas, um IfcPropertySet novo (cópia do
+   original com a troca) e é tirada da relação antiga — se ela era a única da relação, a
+   relação passa a apontar para o conjunto novo. As entidades novas vão antes do último ENDSEC. */
+const B64_IFC = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
+function guidIfcNovo() {
+  let g = B64_IFC[Math.floor(Math.random() * 4)];
+  for (let i = 1; i < 22; i++) g += B64_IFC[Math.floor(Math.random() * 64)];
+  return g;
+}
+function escIfc(s) {
+  let o = '';
+  for (const ch of String(s)) {
+    const c = ch.codePointAt(0);
+    if (ch === "'") o += "''";
+    else if (ch === '\\') o += '\\\\';
+    else if (c >= 32 && c < 127) o += ch;
+    else if (c < 0x10000) o += '\\X2\\' + c.toString(16).toUpperCase().padStart(4, '0') + '\\X0\\';
+  }
+  return o;
+}
+function valorIfc(v, raw) {
+  const t = raw && raw.k === TYPED ? raw.t : '';
+  const n = parseFloat(String(v).replace(',', '.'));
+  const ehNum = /^\s*-?\d+([.,]\d+)?([eE]-?\d+)?\s*$/.test(v);
+  if (t && /INTEGER|COUNT/.test(t) && ehNum) return t + '(' + Math.round(n) + ')';
+  if (t && /MEASURE|REAL|NUMERIC|RATIO|PARAMETER/.test(t) && ehNum) {
+    let x = String(n); if (!/[.eE]/.test(x)) x += '.';
+    return t + '(' + x + ')';
+  }
+  if (t && /BOOLEAN|LOGICAL/.test(t)) {
+    if (/^(sim|s|true|verdadeiro|1|\.t\.)$/i.test(v)) return t + '(.T.)';
+    if (/^(n[ãa]o|n|false|falso|0|\.f\.)$/i.test(v)) return t + '(.F.)';
+  }
+  const tipoTxt = /^(IFCLABEL|IFCTEXT|IFCIDENTIFIER)$/.test(t) ? t : 'IFCTEXT';
+  return tipoTxt + "('" + escIfc(v) + "')";
+}
+function objTypeDoNome(nome) {
+  nome = String(nome).replace(/\s+/g, ' ').trim();
+  const i = nome.indexOf(': ');
+  return i >= 0 ? nome.slice(0, i) + ':' + nome.slice(i + 2) : nome + ':Padrão';
+}
+
+function exportarIfcEditado() {
+  const M = S.model, m = M.ifc, texto = S.textoIfc, ents = m.ents;
+  let prox = 0;
+  for (const id of ents.keys()) if (id > prox) prox = id;
+  const novas = [], troca = new Map();            // troca: id -> "IFCTIPO(...)" novo
+  const rels = new Map();                          // pset -> [rel]
+  for (const [id, x] of ents) if (x.t === 'IFCRELDEFINESBYPROPERTIES') {
+    const ps = m.ref(m.args(id)[5]);
+    (rels.get(ps) || rels.set(ps, []).get(ps)).push(id);
+  }
+  const estadoRel = new Map();                     // rel -> { pre, objs, ps }
+  const relDe = (rel) => {
+    if (!estadoRel.has(rel)) {
+      const mm = ents.get(rel).p.match(/^([\s\S]*?),\s*\(([^)]*)\)\s*,\s*#(\d+)\s*$/);
+      if (!mm) throw new Error('relação #' + rel + ' em formato inesperado');
+      estadoRel.set(rel, { pre: mm[1], objs: mm[2].split(',').map(x => +x.replace(/[#\s]/g, '')), ps: +mm[3] });
+    }
+    return estadoRel.get(rel);
+  };
+  const dono = (p) => { const mm = p.match(/^'[^']*'\s*,\s*(#\d+|\$)/); return mm ? mm[1] : '$'; };
+  let pecas = 0, params = 0, nomes = 0;
+
+  for (const e of M.elements) {
+    const ed = edicoes[e.guid];
+    if (!ed || e.sintetico || e.criado || !ents.has(e.id)) continue;
+    let mexeu = false;
+    if (ed.nome) {
+      const x = ents.get(e.id);
+      const mm = x.p.match(/^('[^']*'\s*,\s*(?:#\d+|\$)\s*,)\s*(?:'(?:[^']|'')*'|\$)\s*,\s*(\$|'(?:[^']|'')*')\s*,\s*(?:'(?:[^']|'')*'|\$)([\s\S]*)$/);
+      if (mm) {
+        const ot = objTypeDoNome(ed.nome);
+        troca.set(e.id, x.t + '(' + mm[1] + "'" + escIfc(ot + ':' + (e.tag || '')) + "'," + mm[2] + ",'" + escIfc(ot) + "'" + mm[3] + ')');
+        nomes++; mexeu = true;
+      }
+    }
+    if (temProps(ed)) {
+      const porConj = new Map();
+      for (const k of Object.keys(ed.props)) {
+        const [c, n] = partesProp(k);
+        (porConj.get(c) || porConj.set(c, []).get(c)).push([n, ed.props[k]]);
+      }
+      for (const [conj, lista] of porConj) {
+        const ps = (m.psetsOf.get(e.id) || []).find(q => ents.get(q).t === 'IFCPROPERTYSET' && m.str(m.args(q)[2]) === conj);
+        const props = ps ? m.refs(m.args(ps)[4]).slice() : [];
+        for (const [nome, valor] of lista) {
+          const pos = props.findIndex(q => ents.get(q) && m.str(m.args(q)[0]) === nome);
+          const raw = pos >= 0 && ents.get(props[pos]).t === 'IFCPROPERTYSINGLEVALUE' ? m.args(props[pos])[2] : null;
+          const nid = ++prox;
+          novas.push('#' + nid + "=IFCPROPERTYSINGLEVALUE('" + escIfc(nome) + "',$," + valorIfc(valor, raw) + ',$);');
+          if (pos >= 0) props[pos] = nid; else props.push(nid);
+          params++;
+        }
+        const own = dono(ps ? ents.get(ps).p : ents.get(e.id).p);
+        const nps = ++prox;
+        novas.push('#' + nps + "=IFCPROPERTYSET('" + guidIfcNovo() + "'," + own + ",'" + escIfc(conj) + "',$,(" + props.map(q => '#' + q).join(',') + '));');
+        const rel = ps ? (rels.get(ps) || []).find(r => relDe(r).objs.indexOf(e.id) >= 0) : null;
+        if (rel && relDe(rel).objs.length === 1) relDe(rel).ps = nps;
+        else {
+          if (rel) relDe(rel).objs = relDe(rel).objs.filter(o => o !== e.id);
+          novas.push('#' + (++prox) + "=IFCRELDEFINESBYPROPERTIES('" + guidIfcNovo() + "'," + own + ',$,$,(#' + e.id + '),#' + nps + ');');
+        }
+        mexeu = true;
+      }
+    }
+    if (mexeu) pecas++;
+  }
+  for (const [rel, st] of estadoRel)
+    troca.set(rel, 'IFCRELDEFINESBYPROPERTIES(' + st.pre + ',(' + st.objs.map(o => '#' + o).join(',') + '),#' + st.ps + ')');
+
+  // monta o arquivo: troca as linhas alteradas e põe as novas antes do último ENDSEC
+  const cortes = [];
+  const inicio = new Map();
+  if (troca.size) for (const mm of texto.matchAll(/(?:^|\n)\s*#(\d+)\s*=/g)) {
+    const id = +mm[1];
+    if (troca.has(id)) inicio.set(id, mm.index + mm[0].indexOf('#'));
+  }
+  for (const [id, novo] of troca) {
+    if (!inicio.has(id)) throw new Error('entidade #' + id + ' não encontrada');
+    const a = inicio.get(id);
+    let i = a, dentro = false;
+    for (; i < texto.length; i++) {
+      const c = texto[i];
+      if (c === "'") { if (dentro && texto[i + 1] === "'") { i++; continue; } dentro = !dentro; }
+      else if (c === ';' && !dentro) break;
+    }
+    cortes.push([a, i, '#' + id + '=' + novo]);
+  }
+  cortes.sort((x, y) => x[0] - y[0]);
+  const partes = []; let pos = 0;
+  for (const [a, b, novo] of cortes) { partes.push(texto.slice(pos, a), novo); pos = b; }
+  partes.push(texto.slice(pos));
+  let saida = partes.join('');
+  const fim = saida.lastIndexOf('ENDSEC;');
+  const nl = /\r\n/.test(saida.slice(0, 2000)) ? '\r\n' : '\n';
+  if (novas.length) saida = saida.slice(0, fim) + novas.join(nl) + nl + saida.slice(fim);
+  const base = (S.nomeArquivo || 'modelo').replace(/\.(ifc|json)$/i, '');
+  const hoje = new Date().toISOString().slice(0, 10);
+  baixarArquivo(base + '-editado-' + hoje + '.ifc', new Blob([saida], { type: 'application/octet-stream' }));
+  return { pecas, params, nomes };
+}
 if ($('#baixarBtn')) $('#baixarBtn').addEventListener('click', async (ev) => {
   ev.preventDefault();
   const b = ev.currentTarget, antes = b.textContent;
