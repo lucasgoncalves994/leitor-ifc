@@ -1700,6 +1700,15 @@ function pintar() {
   precisaRender = true;
 }
 
+/* Peça que não se compra (17/12/2026): o IFC traz "Quantitativo › Entra no quantitativo = Não"
+   (gravado por alinhar_quantitativos.py, ou pelo lápis do painel). Ela continua no 3D e nas
+   contagens do visor, mas sai da aba Elementos, dos resumos e do Excel. */
+function semQuantitativo(e) {
+  const p = e.props && e.props['Quantitativo'] && e.props['Quantitativo']['Entra no quantitativo'];
+  return !!p && /^n[ãa]o$/i.test(String(p.value || '').trim());
+}
+const noQuantitativo = (e) => elementoVisivel(e.i) && !semQuantitativo(e);
+
 function elementoVisivel(i) {
   if (!S.visivelEl[i]) return false;
   if (!S.grupos[S.grupoDoEl[i]].visivel) return false;
@@ -3530,11 +3539,13 @@ function renderResumoChave(pane, comSistema) {
   const p = $('#pane-' + pane);
   if (!p) return;
   p.innerHTML = '';
-  const grupos = agruparResumo(S.model.elements.filter(e => elementoVisivel(e.i)), comSistema);
+  const grupos = agruparResumo(S.model.elements.filter(noQuantitativo), comSistema);
   p.appendChild(Object.assign(el('p', 'tablehint'), { textContent:
     'Uma linha por família, ângulo e bitola' + (comSistema ? ' e sistema' : '') + ', como a aba ' +
     (comSistema ? '"RESUMO - POR SISTEMA"' : '"RESUMO - POR ELEMENTO"') + ' do Excel. O comprimento só existe para tubo e ' +
-    'eletroduto. Acompanha o que está visível no visor; clique numa linha para destacar as peças.' }));
+    'eletroduto. Acompanha o que está visível no visor; clique numa linha para destacar as peças.' +
+    (S.model.elements.some(semQuantitativo) ? ' Peças marcadas "Entra no quantitativo: Não" (' +
+      S.model.elements.filter(semQuantitativo).map(famTipo).join(', ') + ') não entram.' : '') }));
   const linhas = grupos.map(g => ({
     _els: g.ids, _chave: pane + ':' + [g.familia, g.angulo, g.bitola, g.sistema].join('|'),
     _rotulo: g.familia + (g.angulo ? ' ' + g.angulo : '') + ' · ' + g.bitola + (comSistema ? ' · ' + g.sistema : ''),
@@ -3552,7 +3563,7 @@ function renderCorpoElementos() {
   if (!alvo) { renderElementos(); return; }
   const q = S.busca.trim().toLowerCase();
   const els = S.model.elements.filter(e => {
-    if (!elementoVisivel(e.i)) return false;
+    if (!noQuantitativo(e)) return false;
     if (!q) return true;
     return (e.objType + ' ' + (e.nomeEd || '') + ' ' + e.sistemaClasse + ' ' + e.categoria + ' ' + e.tag +
       ' DN' + e.dn + ' ' + e.dn + ' ' + e.pavimento + ' ' + e.material + ' ' + e.fabricante + ' ' +
@@ -4177,8 +4188,8 @@ const bitolaEl = (e) => e.categoria === 'Cabo'
 
 function exportarQuantitativoXlsx() {
   const M = S.model, nome = S.nomeArquivo || M.origem || '';
-  const Q = quantitativos(M, (e) => elementoVisivel(e.i));
-  const els = M.elements.filter(e => elementoVisivel(e.i));
+  const Q = quantitativos(M, noQuantitativo);
+  const els = M.elements.filter(noQuantitativo);
   const N = els.length + 1;                       // última linha da aba Elementos
   const R = (c) => 'Elementos!$' + c + '$2:$' + c + '$' + N;
   const T = (v, s) => ({ v, s: s || XS.txt });

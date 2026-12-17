@@ -1,5 +1,16 @@
 # Contexto do projeto
 
+> **IFC pedido = IFC para o site de Quantitativos da Unique.** Sempre que o projetista pede "gera o IFC", é para
+> lançar no site base de quantitativos da Unique, que capta as peças pelos parâmetros do IFC e guarda o
+> quantitativo para todos os colaboradores. As regras de leitura do site estão num documento interno do
+> projetista ("Hidro_IFC_Regras_de_Leitura.md", **não fica no repositório, que é público**; o essencial está
+> reproduzido em `conferir_quantitativos.py`: classes lidas, nome = Descrição do Material ou Família:Tipo,
+> diâmetro pelo Tamanho ou pelo nome, sistema pelo IfcSystem). **Antes de entregar, rodar `python conferir_quantitativos.py <ifc>`**: tem de
+> dar o mesmo número de peças que a aba Elementos do leitor (hoje **670**: 674 no 3D menos as 4 marcadas "Entra no
+> quantitativo: Não") e só essas 4 em "fora". Peça nova desenhada por script tem de
+> sair numa classe que o site lê (IfcFlowSegment/Fitting/Controller/Terminal, equipamentos) e com
+> "Descrição do Material", que é o nome no site.
+
 Leitor de IFC em navegador, escrito do zero para o modelo hidráulico da piscina
 do Art Stay (Unique). Não usa nenhuma biblioteca de IFC: o parser é próprio.
 
@@ -449,6 +460,48 @@ aparece no editor do conjunto e aplica a todas.
 - **`origem` do `modelo.json`** estava "nomes.ifc" (nome temporário dos scripts), e por isso o Excel baixado saía
   "nomes…xlsx". Corrigido para `ARTST-CHI-PIS-EX-0001-MOD-PISCINA_COMPLETA-R02.ifc`; `preparar_modelo.py` usa esse
   nome por padrão quando o arquivo não começa com "ARTST" (ou aceita o nome como 2º argumento).
+
+## IFC alinhado com o site de Quantitativos (17/12/2026)
+
+O site de Quantitativos da Unique leu **667** das 674 peças do IFC entregue. Causa, achada aplicando as regras do
+documento do site (`conferir_quantitativos.py`, que reproduz as regras do documento, não o código do site):
+as **7 peças desenhadas pelos scripts da R03** (caixas CP 92101–92103, QDC 92111, controlador 92112, disjuntor
+92121, DR 92122) eram `IfcDistributionElement`, classe que o site ignora. `alinhar_quantitativos.py`:
+- passa as 7 para **`IfcFlowTerminal`** (mesmos 8 atributos em IFC2X3; é a classe do controlador da piscina pequena e
+  das caixas sifonadas). No site viram "Terminal", que não exige diâmetro (registro/conexão sem DN dariam alerta);
+  no leitor a categoria passa de "Elemento de instalação" a "Dispositivo terminal";
+- grava **"Descrição do Material"** (o nome no site) nas **100** peças que não tinham e cujo nome no site seria
+  outro ("Bomba - Veico PRO 1,75 CV:Padrão", "Torneira:1/2\"", os 21 cabos...): o texto é o nome que o leitor mostra
+  (`descricoes-quantitativos-2026-12-17.json`, GUID → nome). Tubos e eletrodutos já saíam iguais e ficaram sem.
+  Conjunto "Dados de identidade" novo por peça (cópia + propriedade), nada existente alterado.
+- Resultado no IFC entregue: **674 lidos, 0 fora**, 0 sem diâmetro; leitor igual (674, 412,76 m, resumo igual).
+- **Divergências que ficaram:** (1) ~~descrição do Revit no site~~ resolvida no mesmo dia (seção seguinte); (2) as 7 peças da R03 aparecem no site com a descrição longa ("Quadro de distribuição da
+  piscina (QDC-PISCINA), instalado a h = 1,50 m"); (3) controlador da piscina pequena: nome "fonte 25W", descrição
+  "fonte 20 W"; (4) os 21 cabos são IfcFlowSegment, o site os lê como **Tubo ø2,5** (76 m entram em "metros por tipo
+  de tubo", numa linha própria); (5) filtros, trocador, gerador e dosador de cloro e UVC vêm do Revit como
+  IfcFlowTerminal: o site os põe em Terminal (D), não em Equipamento (E); (6) 2 torneiras e o controlador da
+  piscina pequena sem IfcSystem → "(sem sistema)".
+- Ordem completa: … → cabos → renomear → nomes do projetista → **alinhar_quantitativos** (depois `recortar_ifc.py`
+  sem as 2 lajes para o IFC entregue).
+
+## Nomes do projetista no site de Quantitativos; peças que não se compram (17/12/2026)
+
+- **"Use os meus nomes"**: a "Descrição do Material" (o nome no site de Quantitativos) passou a ser o nome do leitor em
+  **todas** as peças, inclusive as conexões que tinham a descrição do Revit ("Joelho 90°, DN50mm, PVC Marrom Soldável,
+  conforme NBR 5648" → "PVC Marrom Soldável - Joelho 90°"; 245 peças). O site segue achando o DN pelo "Tamanho"
+  (0 sem diâmetro). No leitor a coluna/linha "Descrição" mostra o mesmo nome. `descricoes-quantitativos-2026-12-17.json`
+  tem agora as 674 peças; o script troca só onde difere e pode rodar de novo sobre a própria saída sem mudar nada.
+- Nome novo do projetista (edição no leitor, 10:40): "Dispositivo de nível 50mm - (INOX 316)", gravado no IFC. As 3
+  edições antigas "PVC Marrom Soldável_Joelho 45°_90°:Joelho" que seguem na nuvem **não** foram gravadas (são as que
+  deviam ser desfeitas; continuam por cima no navegador dele).
+- **Fora do quantitativo** (não se compram): **QDC-PISCINA, Disjuntor 10A, DR 30mA e UVC Astralpool UCV-75**. Ficam
+  no 3D. No IFC: classe `IfcDistributionElement` (o site ignora; o UVC era IfcFlowTerminal, e "uvc" no nome só pesa
+  em proxy) e conjunto **"Quantitativo" › "Entra no quantitativo" = "Não"**. No leitor, `semQuantitativo(e)` lê
+  esse parâmetro e `noQuantitativo(e)` substitui `elementoVisivel` na aba Elementos, nos resumos e no Excel; o HUD e
+  o 3D continuam contando 674. O parâmetro pode ser posto em qualquer peça pelo lápis do painel (no leitor vale na
+  hora; para o site, a classe só muda pelo script, `TAGS_SEM_QUANT`). O piso de concreto já saía pelo `fora`.
+- Resultado: leitor 674 no 3D / **670** nas tabelas e no Excel (45 linhas no Resumo por elemento); site, pelas regras:
+  **670 lidos**, 4 fora (as 4 acima), 0 sem diâmetro.
 
 ## Pendências com o projetista (COBRAR a cada sessão)
 
