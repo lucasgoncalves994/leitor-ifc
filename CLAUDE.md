@@ -411,6 +411,21 @@ site fica só no navegador/sincronização). Controlador 92112: "Quadro elétric
 **"Controlador LED + Transformador 150W:Padrão"** (tipo "Padrão" é genérico: o leitor mostra só a família). A
 descrição da prancha (Smartpool Tholz + fonte 150 W, 220 V, h = 1,50 m) ficou. Ordem: … → cabos → renomear.
 
+## Nomes do projetista na piscina (17/12/2026)
+
+O projetista tratou os nomes na aba "RESUMO - POR ELEMENTO" do `QUANTITATIVO - PISCINA - STAY - R02.xlsx` (exportado
+do leitor). `nomes-piscina-2026-12-17.json` é o mapa **GUID → nome** (257 peças) e `renomear_pecas_lote.py` grava no
+IFC (Name e ObjectType): "X: Y" vira família X + tipo Y; "X" vira família X + tipo "Padrão" (genérico), então o leitor
+mostra **exatamente** o nome dele. Regras tiradas da planilha: Curva/Joelho "45°/90°" viram "Curva 90°", "Joelho 90°"
+ou "Joelho 45°" pelo ângulo (o joelho de **59,9° entrou como "Joelho 45°"**, como na planilha); "Tê e Tê de Redução"
+vira "Tê" ou "Tê de Reducão" (bitola com ×); retorno Aquecido/Filtrado/metálico → "Dispositivo de retorno 50mm -
+(INOX 316)" (15); CP-Z1/CP-Z3 → "Caixa de passagem de piso: ABS - 12x12cm"; cabo → "Cabo Multipolar - EPR 0,6/1kV -
+4x2,5mm²"; Smartpool da piscina pequena → "Controlador LED + fonte 25W" (era edição dele no site; a prancha diz fonte
+20 W). Espaço duplo do "Bomba -  Veico" foi normalizado. Os **cabos tinham GUID novo** (regerados depois da exportação
+dele): foram ligados pela tag. Não estavam na planilha e ficaram como estavam: QDC, disjuntor, DR e UVC. O dreno de
+fundo segue em 2 linhas (4 com DN 50 e 2 sem DN: não se inventa diâmetro). Conferido no leitor: 257/257 nomes iguais
+ao pedido, resumo por elemento igual à planilha dele. **Edições de nome no navegador dele continuam valendo por cima**.
+
 ## Pendências com o projetista (COBRAR a cada sessão)
 
 - **Cotas de altura da R03** (o Lucas pediu para ser cobrado; vai passando uma a uma). **Já informadas:** pé-direito
